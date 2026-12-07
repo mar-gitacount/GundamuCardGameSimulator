@@ -24,6 +24,8 @@ public partial class BattleGameMain
     private int _pendingOnDestroyedReturnedToHandCardId = -1;
     /// <summary>EffectSync 等のリモート適用中に積んだ破壊時解決を、適用フラグ解除後に開始する。</summary>
     private bool _resumeRemoteDestroyedAfterRemoteApply;
+    /// <summary>相手配備ベース破壊の OnDestroyed を攻撃側が待つ requestId（未送信）。</summary>
+    private int _pendingDeployedBaseOnDestroyedRequestId;
 
     private sealed class RemoteDestroyedResolution
     {
@@ -255,8 +257,16 @@ public partial class BattleGameMain
 
         void Complete()
         {
-            // AddSelfToHand 等で既に手札へ戻っている場合は場からの除去をスキップ
-            if (unit != null && unit.Data != null && IsCardOnBattleZone(unit))
+            if (unit != null && unit.Data != null && unit.Data.type == Type.Base)
+            {
+                PlayerType baseOwner = ResolveCardOwner(unit.transform);
+                SendDeployedBaseToTrash(
+                    unit,
+                    baseOwner,
+                    GetCardRuleForRuleSide(ToRuleSide(baseOwner)),
+                    resolveOnDestroyed: false);
+            }
+            else if (unit != null && unit.Data != null && IsCardOnBattleZone(unit))
             {
                 ApplyRemoteUnitToTrash(unit);
             }
@@ -512,7 +522,64 @@ public partial class BattleGameMain
         _activeResolvingOnDestroyedCompleteSent = false;
         _activeLocalOnDestroyedRemoteThinkRequestId = 0;
         _pendingOnDestroyedReturnedToHandCardId = -1;
+        _pendingDeployedBaseOnDestroyedRequestId = 0;
         _nextOnlineOnDestroyedRequestId = 1;
         CloseOnlineEffectThinkOverlay();
+    }
+
+    /// <summary>相手の配備ベースに破壊時効果があるとき、攻撃側を effectthink で止める。</summary>
+    private void TryPrepareOnlineWaitForEnemyDeployedBaseOnDestroyed(
+        CardController baseCard,
+        PlayerType ownerType)
+    {
+        if (!IsOnlineBattle()
+            || _applyingRemoteBattleAction
+            || ownerType != PlayerType.Enemy
+            || baseCard == null)
+        {
+            return;
+        }
+
+        int requestId = PrepareOnlineOnDestroyedWait(baseCard);
+        if (requestId > 0)
+        {
+            _pendingDeployedBaseOnDestroyedRequestId = requestId;
+            Debug.Log(
+                $"[OnDestroyed][Online] wait deployed base request:{requestId} "
+                + $"base:{(baseCard.Data != null ? baseCard.Data.cardName : "?")}");
+        }
+    }
+
+    private int ConsumePendingDeployedBaseOnDestroyedRequestId()
+    {
+        int requestId = _pendingDeployedBaseOnDestroyedRequestId;
+        _pendingDeployedBaseOnDestroyedRequestId = 0;
+        return requestId;
+    }
+
+    /// <summary>
+    /// 所有者側で配備ベースの破壊時効果を解決する。完了後に枠から除去する。
+    /// </summary>
+    private bool TryBeginOwnerDeployedBaseOnDestroyedResolution(
+        CardController baseCard,
+        int requestId)
+    {
+        if (baseCard == null || baseCard.Data == null || baseCard.Data.type != Type.Base)
+        {
+            return false;
+        }
+
+        if (ResolveCardOwner(baseCard.transform) != PlayerType.Player)
+        {
+            return false;
+        }
+
+        if (requestId <= 0 && !HasOnDestroyedResolution(baseCard))
+        {
+            return false;
+        }
+
+        ApplyRemoteDestroyedUnitWithOnDestroyedEffects(baseCard, requestId);
+        return true;
     }
 }

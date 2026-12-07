@@ -14,6 +14,8 @@ public partial class BattleGameMain
         public CardController Unit;
         public PlayerType OwnerType;
         public int OnlineRequestId;
+        /// <summary>false のとき自軍効果ダメージ。OnThisUnitTookEffectDamage のみ解決する。</summary>
+        public bool FromOpponent;
     }
 
     private readonly List<PendingEffectDamageTakenWatch> _pendingEffectDamageTakenWatches =
@@ -48,17 +50,24 @@ public partial class BattleGameMain
         }
 
         PlayerType targetOwner = ResolveCardOwner(target.transform);
-        if (targetOwner == sourceOwner)
+        bool fromOpponent = targetOwner != sourceOwner;
+        if (!fromOpponent)
+        {
+            if (!UnitHasUnusedThisUnitTookEffectDamageWatch(target, targetOwner))
+            {
+                return 0;
+            }
+        }
+        else if (!UnitHasUnusedEffectDamageTakenFromOpponentWatch(target, targetOwner)
+            && !UnitHasUnusedThisUnitTookEffectDamageWatch(target, targetOwner))
         {
             return 0;
         }
 
-        if (!UnitHasUnusedEffectDamageTakenFromOpponentWatch(target, targetOwner))
-        {
-            return 0;
-        }
-
-        if (IsOnlineBattle() && !_applyingRemoteBattleAction && targetOwner == PlayerType.Enemy)
+        if (fromOpponent
+            && IsOnlineBattle()
+            && !_applyingRemoteBattleAction
+            && targetOwner == PlayerType.Enemy)
         {
             int requestId = AllocateOnlineOnDestroyedRequestId();
             _pendingRemoteOnDestroyedRequestIds.Add(requestId);
@@ -69,7 +78,7 @@ public partial class BattleGameMain
             return requestId;
         }
 
-        EnqueueLocalEffectDamageTakenWatch(target, targetOwner, onlineRequestId: 0);
+        EnqueueLocalEffectDamageTakenWatch(target, targetOwner, onlineRequestId: 0, fromOpponent);
         return 0;
     }
 
@@ -86,7 +95,8 @@ public partial class BattleGameMain
             return;
         }
 
-        if (!UnitHasUnusedEffectDamageTakenFromOpponentWatch(unit, owner))
+        if (!UnitHasUnusedEffectDamageTakenFromOpponentWatch(unit, owner)
+            && !UnitHasUnusedThisUnitTookEffectDamageWatch(unit, owner))
         {
             if (requestId > 0)
             {
@@ -96,14 +106,18 @@ public partial class BattleGameMain
             return;
         }
 
-        EnqueueLocalEffectDamageTakenWatch(unit, owner, requestId);
+        EnqueueLocalEffectDamageTakenWatch(unit, owner, requestId, fromOpponent: true);
         if (_applyingRemoteBattleAction)
         {
             _resumeRemoteEffectDamageTakenAfterRemoteApply = true;
         }
     }
 
-    private void EnqueueLocalEffectDamageTakenWatch(CardController unit, PlayerType ownerType, int onlineRequestId)
+    private void EnqueueLocalEffectDamageTakenWatch(
+        CardController unit,
+        PlayerType ownerType,
+        int onlineRequestId,
+        bool fromOpponent)
     {
         if (unit == null)
         {
@@ -118,9 +132,14 @@ public partial class BattleGameMain
                 if (merged.OnlineRequestId <= 0 && onlineRequestId > 0)
                 {
                     merged.OnlineRequestId = onlineRequestId;
-                    _pendingEffectDamageTakenWatches[i] = merged;
                 }
 
+                if (fromOpponent)
+                {
+                    merged.FromOpponent = true;
+                }
+
+                _pendingEffectDamageTakenWatches[i] = merged;
                 return;
             }
         }
@@ -129,7 +148,8 @@ public partial class BattleGameMain
         {
             Unit = unit,
             OwnerType = ownerType,
-            OnlineRequestId = onlineRequestId
+            OnlineRequestId = onlineRequestId,
+            FromOpponent = fromOpponent
         });
         Debug.Log(
             $"[EffectDmgTakenWatch] queued {unit.Data?.cardName}(id:{unit.Data?.id}) request:{onlineRequestId}");
@@ -178,6 +198,7 @@ public partial class BattleGameMain
                     pending.Unit,
                     pending.OwnerType,
                     pending.OnlineRequestId,
+                    pending.FromOpponent,
                     () => finished = true);
                 yield return new WaitUntil(() => finished);
             }
@@ -193,6 +214,7 @@ public partial class BattleGameMain
         CardController unit,
         PlayerType ownerType,
         int onlineRequestId,
+        bool fromOpponent,
         Action onComplete)
     {
         void Finish()
@@ -211,8 +233,14 @@ public partial class BattleGameMain
             return;
         }
 
-        List<TimedEffectData> blocks = new List<TimedEffectData>();
-        CollectEffectDamageTakenFromOpponentBlocks(unit, ownerType, blocks);
+        List<EffectDamageTakenWatchBlock> blocks = new List<EffectDamageTakenWatchBlock>();
+        CollectEffectDamageTakenWatchBlocksFromCard(unit, unit, ownerType, fromOpponent, blocks);
+        CardController pilot = unit.MountedPilot;
+        if (pilot != null && pilot.Data != null)
+        {
+            CollectEffectDamageTakenWatchBlocksFromCard(unit, pilot, ownerType, fromOpponent, blocks);
+        }
+
         if (blocks.Count == 0)
         {
             Finish();
@@ -224,22 +252,70 @@ public partial class BattleGameMain
         RunEffectDamageTakenFromOpponentBlocks(unit, ownerType, blocks, 0, Finish);
     }
 
+    private struct EffectDamageTakenWatchBlock
+    {
+        public CardController EffectSource;
+        public TimedEffectData Timed;
+        public int BlockIndex;
+    }
+
     private bool UnitHasUnusedEffectDamageTakenFromOpponentWatch(CardController unit, PlayerType ownerType)
     {
-        if (unit?.Data?.timedEffects == null)
+        return UnitHasUnusedEffectDamageTakenWatch(
+            unit,
+            ownerType,
+            requireFromOpponentTiming: true);
+    }
+
+    private bool UnitHasUnusedThisUnitTookEffectDamageWatch(CardController unit, PlayerType ownerType)
+    {
+        return UnitHasUnusedEffectDamageTakenWatch(
+            unit,
+            ownerType,
+            requireFromOpponentTiming: false);
+    }
+
+    private bool UnitHasUnusedEffectDamageTakenWatch(
+        CardController unit,
+        PlayerType ownerType,
+        bool requireFromOpponentTiming)
+    {
+        if (CardHasUnusedEffectDamageTakenWatch(unit, ownerType, requireFromOpponentTiming))
+        {
+            return true;
+        }
+
+        CardController pilot = unit != null ? unit.MountedPilot : null;
+        return CardHasUnusedEffectDamageTakenWatch(pilot, ownerType, requireFromOpponentTiming);
+    }
+
+    private bool CardHasUnusedEffectDamageTakenWatch(
+        CardController card,
+        PlayerType ownerType,
+        bool requireFromOpponentTiming)
+    {
+        if (card?.Data?.timedEffects == null)
         {
             return false;
         }
 
-        for (int i = 0; i < unit.Data.timedEffects.Count; i++)
+        for (int i = 0; i < card.Data.timedEffects.Count; i++)
         {
-            TimedEffectData timed = unit.Data.timedEffects[i];
-            if (timed == null || !timed.IsOnEffectDamageTakenFromOpponentResolutionBlock())
+            TimedEffectData timed = card.Data.timedEffects[i];
+            if (timed == null)
             {
                 continue;
             }
 
-            if (timed.oncePerTurn && HasUsedPaidActivationThisTurn(ownerType, unit, i))
+            bool matches = requireFromOpponentTiming
+                ? timed.IsOnEffectDamageTakenFromOpponentResolutionBlock()
+                : timed.IsOnThisUnitTookEffectDamageResolutionBlock();
+            if (!matches)
+            {
+                continue;
+            }
+
+            if (timed.oncePerTurn && HasUsedPaidActivationThisTurn(ownerType, card, i))
             {
                 continue;
             }
@@ -250,26 +326,37 @@ public partial class BattleGameMain
         return false;
     }
 
-    private void CollectEffectDamageTakenFromOpponentBlocks(
-        CardController unit,
+    private void CollectEffectDamageTakenWatchBlocksFromCard(
+        CardController hostUnit,
+        CardController effectSource,
         PlayerType ownerType,
-        List<TimedEffectData> blocks)
+        bool fromOpponent,
+        List<EffectDamageTakenWatchBlock> blocks)
     {
-        if (unit?.Data?.timedEffects == null || blocks == null)
+        if (hostUnit == null
+            || effectSource?.Data?.timedEffects == null
+            || blocks == null)
         {
             return;
         }
 
-        EffectActivationContext ctx = BuildActivationContext(ownerType, unit);
-        for (int i = 0; i < unit.Data.timedEffects.Count; i++)
+        EffectActivationContext ctx = BuildActivationContext(ownerType, hostUnit);
+        for (int i = 0; i < effectSource.Data.timedEffects.Count; i++)
         {
-            TimedEffectData timed = unit.Data.timedEffects[i];
-            if (timed == null || !timed.IsOnEffectDamageTakenFromOpponentResolutionBlock())
+            TimedEffectData timed = effectSource.Data.timedEffects[i];
+            if (timed == null)
             {
                 continue;
             }
 
-            if (timed.oncePerTurn && HasUsedPaidActivationThisTurn(ownerType, unit, i))
+            bool matches = timed.IsOnThisUnitTookEffectDamageResolutionBlock()
+                || (fromOpponent && timed.IsOnEffectDamageTakenFromOpponentResolutionBlock());
+            if (!matches)
+            {
+                continue;
+            }
+
+            if (timed.oncePerTurn && HasUsedPaidActivationThisTurn(ownerType, effectSource, i))
             {
                 continue;
             }
@@ -279,14 +366,19 @@ public partial class BattleGameMain
                 continue;
             }
 
-            blocks.Add(timed);
+            blocks.Add(new EffectDamageTakenWatchBlock
+            {
+                EffectSource = effectSource,
+                Timed = timed,
+                BlockIndex = i
+            });
         }
     }
 
     private void RunEffectDamageTakenFromOpponentBlocks(
-        CardController unit,
+        CardController hostUnit,
         PlayerType ownerType,
-        List<TimedEffectData> blocks,
+        List<EffectDamageTakenWatchBlock> blocks,
         int index,
         Action onComplete)
     {
@@ -296,26 +388,26 @@ public partial class BattleGameMain
             return;
         }
 
-        TimedEffectData timed = blocks[index];
+        EffectDamageTakenWatchBlock block = blocks[index];
+        TimedEffectData timed = block.Timed;
         if (timed == null)
         {
-            RunEffectDamageTakenFromOpponentBlocks(unit, ownerType, blocks, index + 1, onComplete);
+            RunEffectDamageTakenFromOpponentBlocks(hostUnit, ownerType, blocks, index + 1, onComplete);
             return;
         }
 
-        int timedIndex = unit.Data != null ? unit.Data.timedEffects.IndexOf(timed) : -1;
-        if (timed.oncePerTurn && timedIndex >= 0)
+        if (timed.oncePerTurn && block.EffectSource != null)
         {
-            MarkPaidActivationUsedThisTurn(ownerType, unit, timedIndex);
+            MarkPaidActivationUsedThisTurn(ownerType, block.EffectSource, block.BlockIndex);
         }
 
         IReadOnlyList<EffectData> effects = timed.GetResolvedEffects();
         RunEffectDamageTakenFromOpponentEffectChain(
-            unit,
+            hostUnit,
             ownerType,
             effects,
             0,
-            () => RunEffectDamageTakenFromOpponentBlocks(unit, ownerType, blocks, index + 1, onComplete));
+            () => RunEffectDamageTakenFromOpponentBlocks(hostUnit, ownerType, blocks, index + 1, onComplete));
     }
 
     private void RunEffectDamageTakenFromOpponentEffectChain(

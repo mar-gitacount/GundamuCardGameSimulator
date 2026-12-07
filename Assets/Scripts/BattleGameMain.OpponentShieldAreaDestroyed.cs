@@ -140,7 +140,7 @@ public partial class BattleGameMain
             destroyedByBattleDamage: destroyedByBattleDamage,
             destroyedByEffectDamage: !destroyedByBattleDamage,
             ownerActivatedSpecialMoveCommandThisTurn: HasOwnerActivatedSpecialMoveCommandThisTurn(ownerType),
-            ownerHasDeployedBase: HasActiveDeployedBaseForRuleSide(ToRuleSide(ownerType)),
+            ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType));
     }
 
@@ -271,13 +271,15 @@ public partial class BattleGameMain
 
         if (EffectRequiresManualUnitSelection(effect))
         {
+            Action continueChain = () => TryExecuteOnOpponentShieldAreaCardDestroyedEffectChain(
+                sourceCard, ownerType, effects, effectIndex + 1, onDone);
             TryExecuteManualUnitSelectionEffect(
                 sourceCard,
                 ownerType,
                 effect,
-                sourceCard,
-                () => TryExecuteOnOpponentShieldAreaCardDestroyedEffectChain(
-                    sourceCard, ownerType, effects, effectIndex + 1, onDone));
+                null,
+                continueChain,
+                continueChain);
             return;
         }
 

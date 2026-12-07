@@ -106,6 +106,9 @@ public class CardData : ScriptableObject
     [Tooltip("true のときパイロットをセットできない（有線式アーム等）。")]
     public bool cannotMountPilot;
 
+    [Tooltip("true のときアクティブにできない（スタートフェイズの起床・効果による Activate を拒否。アドバルーン等）。")]
+    public bool cannotBecomeActive;
+
     [Header("手札からのペアリングコスト")]
     [Tooltip("手札からパイロットをセットするとき、条件を満たすユニットへペアリングすると減らすコスト。0 なら無効。")]
     public int pairFromHandCostReduction;
@@ -419,6 +422,7 @@ public class CardJson
     public bool preRelease;
     public bool hideFromCardList;
     public bool cannotMountPilot;
+    public bool cannotBecomeActive;
 }
 
 [Serializable]

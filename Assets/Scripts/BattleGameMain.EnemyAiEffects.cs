@@ -363,6 +363,9 @@ public partial class BattleGameMain
                 || eff.type == EffectType.AllyEnemyEffectDamageImmunity
                 || eff.type == EffectType.ThisDeployedBaseImmunityFromEnemyNonTokenUnitLevelOrLess
                 || eff.type == EffectType.FriendlyBasesImmunityFromEnemyUnitsLevelOrLessThanThisUnit
+                || eff.type == EffectType.AllyShieldsImmunityFromEnemyUnitBattleDamageWhileRested
+                || eff.type == EffectType.ReplaceFriendlyBaseRestWithSelf
+                || eff.type == EffectType.CanOnlyAttackIfOwnerDeployedTargetFeatureUnitThisTurn
                 || eff.type == EffectType.ReturnFromHandToDeckBottom
                 || eff.type == EffectType.PreventOpponentStartPhaseActiveLowestRestUnits
                 || eff.type == EffectType.PreventNextStartPhaseActive
@@ -377,6 +380,7 @@ public partial class BattleGameMain
                 || eff.type == EffectType.NotDirectAttack
                 || eff.type == EffectType.FirstStrike
                 || eff.type == EffectType.GrantBreach
+                || eff.type == EffectType.GrantBlockerUntilEndOfTurn
                 || eff.type == EffectType.BattleDamageImmunityFromLowApEnemy
                 || eff.type == EffectType.Suppress
                 || eff.type == EffectType.Breach
@@ -1523,6 +1527,12 @@ public partial class BattleGameMain
         {
             TryApplyMilliardoPeacecraftOnActionDamage(command, side, effect);
             onAllDone?.Invoke();
+            return;
+        }
+
+        if (ShouldSkipOnActionEffectByActivationConditions(command, side, effect))
+        {
+            ExecuteEnemyOnActionEffectsChain(command, side, effects, index + 1, ctx, onAllDone, attackingUnitInAttackFlow);
             return;
         }
 

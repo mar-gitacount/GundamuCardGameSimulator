@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000377
   gcgOfficialId: GD03-120
-  cardName: Immortal Colasour
+  cardName: 不死身のコーラサワー
   cost: 1
   level: 2
   power: 1
@@ -34,7 +34,37 @@ MonoBehaviour:
   type: 6
   battleZones: 0
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 12
+    activationConditions:
+    - boardSide: -1
+      checkKind: 70
+      turnCheck: -1
+      feature: {fileID: 0}
+      featureId: 0
+      features: []
+      featureIds:
+      - 61
+      - 64
+      minimumCount: 1
+      levelAggregate: 0
+      compareOp: 0
+      compareValue: 0
+      unitCountCompareOp: 0
+      unitCountThreshold: 0
+      pilotCardId: 0
+      trashCardId: 0
+      pilotLevelThreshold: 0
+      activationStatTarget: -1
+      observedCardType: 0
+      destroyedByOwnerRelation: 0
+      cardNameContains: 
+    requireChainObservationContext: 0
+    effectsName: ActivateRestAllySuperpowerBlocOrUn_NoAttackThisTurn
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 09da38c0800e41acb3468a347c785209, type: 2}
   - {fileID: 11400000, guid: 4fae91baea994a8296873b6e879e97ca, type: 2}
@@ -48,7 +78,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

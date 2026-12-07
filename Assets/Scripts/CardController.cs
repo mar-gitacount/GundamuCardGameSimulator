@@ -282,6 +282,54 @@ public class CardController : MonoBehaviour,IPointerClickHandler
     public void SetRuntimeBlockerAbility(bool enabled)
     {
         _runtimeBlockerAbilityEnabled = enabled;
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
+    }
+
+    public void BringShieldFaceCoverToFront()
+    {
+        if (shieldFaceCoverRoot != null && shieldFaceCoverRoot.activeSelf)
+        {
+            shieldFaceCoverRoot.transform.SetAsLastSibling();
+        }
+    }
+
+    private int _lastKeywordIconState = int.MinValue;
+
+    public void RefreshKeywordIconOverlay()
+    {
+        int state = 0;
+        if (IsOnlineOpponentHandPlaceholder || IsShieldFaceHidden)
+        {
+            state = -2;
+        }
+        else
+        {
+            if (HasBlockerAbility || HasCopiedBlockerUntilEndOfTurn)
+            {
+                state |= 1;
+            }
+
+            if (ShouldShowRepairKeywordIcon())
+            {
+                state |= 2;
+            }
+
+            if (this.HasHighMobilityAbility())
+            {
+                state |= 4;
+            }
+
+            int breachAmount = this.GetBreachAmount();
+            if (breachAmount > 0)
+            {
+                state |= 8;
+                state |= (breachAmount & 0xFF) << 8;
+            }
+        }
+
+        _lastKeywordIconState = state;
+        CardKeywordIconOverlay.Refresh(gameObject, Data, this);
     }
 
     /// <summary>【リンク中】等で付与された Feature ID（CardData を変更しない）。</summary>
@@ -289,6 +337,23 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
     public bool HasRuntimeFeatureId(int featureId) =>
         featureId > 0 && _runtimeGrantedFeatureIds.Contains(featureId);
+
+    /// <summary>【リンク中】等で付与された Feature ID を dest に追加する。</summary>
+    public void CollectRuntimeGrantedFeatureIds(HashSet<int> dest)
+    {
+        if (dest == null || _runtimeGrantedFeatureIds.Count == 0)
+        {
+            return;
+        }
+
+        foreach (int featureId in _runtimeGrantedFeatureIds)
+        {
+            if (featureId > 0)
+            {
+                dest.Add(featureId);
+            }
+        }
+    }
 
     public void SetRuntimeFeatureGrant(int featureId, bool enabled)
     {
@@ -409,6 +474,19 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
     public bool HasCopiedBlockerUntilEndOfTurn => _copiedBlockerUntilEndOfTurn;
 
+    /// <summary>このターン中《ブロッカー》を付与する（能力の覚醒等）。ターン終了で解除。</summary>
+    public void GrantBlockerUntilEndOfTurn()
+    {
+        if (Data == null || !Data.IsUnitLike())
+        {
+            return;
+        }
+
+        _copiedBlockerUntilEndOfTurn = true;
+        _lastKeywordIconState = int.MinValue;
+        SetRuntimeBlockerAbility(true);
+    }
+
     public int CopiedSupportApUntilEndOfTurn => _copiedSupportApUntilEndOfTurn;
 
     public TimedEffectData CopiedSupportTimedUntilEndOfTurn => _copiedSupportTimedUntilEndOfTurn;
@@ -470,8 +548,11 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         _copiedKeywordStatSourceKey = null;
         if (hadBlocker && Data != null)
         {
-            _runtimeBlockerAbilityEnabled = Data.IsBlockerUnit();
+            _runtimeBlockerAbilityEnabled = Data.IsBlockerUnit()
+                && !Data.HasConditionalBlockerActivationGate();
         }
+
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>
@@ -526,6 +607,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
             _copiedSupportApUntilEndOfTurn = keywords.SupportAp;
             _copiedSupportTimedUntilEndOfTurn = BuildCopiedSupportTimedEffect(keywords.SupportAp);
         }
+
+        RefreshKeywordIconOverlay();
     }
 
     private static TimedEffectData BuildCopiedSupportTimedEffect(int supportAp)
@@ -575,11 +658,20 @@ public class CardController : MonoBehaviour,IPointerClickHandler
     public void AddHighMobilityUntilEndOfTurnGrant()
     {
         _highMobilityUntilEndOfTurnDepth++;
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
     }
 
     public void ClearHighMobilityUntilEndOfTurnGrants()
     {
+        if (_highMobilityUntilEndOfTurnDepth <= 0)
+        {
+            return;
+        }
+
         _highMobilityUntilEndOfTurnDepth = 0;
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>ST03-014 青い巨星。このバトル中、AP2以下の相手ユニットからのバトルダメージ無効。</summary>
@@ -716,12 +808,21 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         if (next > _breachUntilEndOfTurnAmount)
         {
             _breachUntilEndOfTurnAmount = next;
+            _lastKeywordIconState = int.MinValue;
+            RefreshKeywordIconOverlay();
         }
     }
 
     public void ClearBreachUntilEndOfTurnGrants()
     {
+        if (_breachUntilEndOfTurnAmount <= 0)
+        {
+            return;
+        }
+
         _breachUntilEndOfTurnAmount = 0;
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>《突破》のこのバトル中付与量。0 は未付与。</summary>
@@ -737,12 +838,21 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         if (next > _breachUntilEndOfBattleAmount)
         {
             _breachUntilEndOfBattleAmount = next;
+            _lastKeywordIconState = int.MinValue;
+            RefreshKeywordIconOverlay();
         }
     }
 
     public void ClearBreachUntilEndOfBattleGrants()
     {
+        if (_breachUntilEndOfBattleAmount <= 0)
+        {
+            return;
+        }
+
         _breachUntilEndOfBattleAmount = 0;
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>このバトル中、受ける戦闘ダメージのリダイレクト先（GD06-018 等）。</summary>
@@ -888,6 +998,7 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         _isTemporaryBurstBattleUnit = false;
         ResetRuntimeStatsFromData();
         SetBattleStatOverlayVisible(false);
+        RefreshKeywordIconOverlay();
     }
 
     private void OnDestroy()
@@ -914,6 +1025,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
             RefreshBattleStatOverlay(force: true);
             BringBattleStatOverlayToFront();
         }
+
+        RefreshKeywordIconOverlay();
     }
 
     private void LateUpdate()
@@ -923,6 +1036,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
             // GridLayout 等のレイアウト再計算後も横倒しを維持する
             ApplyRestRotationVisual();
         }
+
+        RefreshKeywordIconOverlay();
 
         if (_battleStatOverlayRoot == null || !_battleStatOverlayRoot.activeSelf)
         {
@@ -1048,12 +1163,14 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         if (amount > 0)
         {
             _turnEndRepairBonus += amount;
+            RefreshKeywordIconOverlay();
         }
     }
 
     public void ClearTurnEndRepairBonus()
     {
         _turnEndRepairBonus = 0;
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>効果で付与されるターン終了時リソースアクティブ化枚数。</summary>
@@ -1075,6 +1192,43 @@ public class CardController : MonoBehaviour,IPointerClickHandler
     public int GetTurnEndActivateResourceBonus()
     {
         return Mathf.Max(0, _turnEndActivateResourceBonus);
+    }
+
+    /// <summary>バトル中のスパナ表示。印刷リペア・付与に加え、HP1の間の《リペア3》等も含む。</summary>
+    public bool ShouldShowRepairKeywordIcon()
+    {
+        if (Data == null || (!Data.IsUnitLike() && Data.type != Type.Base))
+        {
+            return false;
+        }
+
+        return GetTurnEndRepairAmount() > 0 || GetWhileCurrentHpRepairAmount() > 0;
+    }
+
+    /// <summary>GD03-061 等：現在 HP が条件を満たす間のターン終了リペア量（アイコン用）。</summary>
+    public int GetWhileCurrentHpRepairAmount()
+    {
+        if (Data?.timedEffects == null || CurrentHp != 1)
+        {
+            return 0;
+        }
+
+        const string grantRepair3WhileHp1 = "GrantRepair3_WhileHp1";
+        for (int i = 0; i < Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = Data.timedEffects[i];
+            if (timed == null || string.IsNullOrWhiteSpace(timed.effectsName))
+            {
+                continue;
+            }
+
+            if (string.Equals(timed.effectsName.Trim(), grantRepair3WhileHp1, StringComparison.Ordinal))
+            {
+                return 3;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>ターン終了時に回復する合計量（カード定義 isRepair + 付与分）。</summary>
@@ -1165,8 +1319,10 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         _breachUntilEndOfBattleAmount = 0;
         _turnEndRepairBonus = 0;
         _ownerEffectDestroyArmed = false;
-        _runtimeBlockerAbilityEnabled = Data.IsBlockerUnit();
+        _runtimeBlockerAbilityEnabled = Data.IsBlockerUnit()
+            && !Data.HasConditionalBlockerActivationGate();
         WasDeployedFromTrash = false;
+        HasPilotMountedThisTurn = false;
         _copiedBlockerUntilEndOfTurn = false;
         _copiedGrantedFirstStrike = false;
         _copiedGrantedHighMobility = false;
@@ -1176,10 +1332,25 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         _copiedSupportApUntilEndOfTurn = 0;
         _copiedSupportTimedUntilEndOfTurn = null;
         _copiedKeywordStatSourceKey = null;
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>今回の配備がトラッシュからだったか（【配備時】条件用）。</summary>
     public bool WasDeployedFromTrash { get; private set; }
+
+    /// <summary>このターン中にパイロットがセットされたか（GD03-069 等）。</summary>
+    public bool HasPilotMountedThisTurn { get; private set; }
+
+    public void MarkPilotMountedThisTurn()
+    {
+        HasPilotMountedThisTurn = true;
+    }
+
+    public void ClearPilotMountedThisTurn()
+    {
+        HasPilotMountedThisTurn = false;
+    }
 
     public void SetDeployedFromTrash(bool fromTrash)
     {
@@ -1233,6 +1404,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         if (shieldFaceCoverRoot != null)
         {
             shieldFaceCoverRoot.SetActive(true);
+            RefreshKeywordIconOverlay();
+            BringShieldFaceCoverToFront();
             return;
         }
 
@@ -1248,6 +1421,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         // シールドの裏面表示は視認しやすい青にする
         img.color = new Color(0.20f, 0.45f, 0.95f, 1f);
         img.raycastTarget = true;
+        RefreshKeywordIconOverlay();
+        BringShieldFaceCoverToFront();
     }
 
     /// <summary>シールド破壊などで表を表示する。</summary>
@@ -1258,6 +1433,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
             Destroy(shieldFaceCoverRoot);
             shieldFaceCoverRoot = null;
         }
+
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>攻撃フラグを設定し、デバッグログを出す。</summary>
@@ -1787,6 +1964,7 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
         MountedPilot = pilot;
         pilot.MountedUnit = this;
+        HasPilotMountedThisTurn = true;
         pilot.SetAttackFlg(AttackFlg.False);
         pilot.SetEligibleForShieldZoneDeploy(false);
         SetEligibleForShieldZoneDeploy(false);

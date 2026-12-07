@@ -38,7 +38,7 @@ MonoBehaviour:
   - timing: 12
     activationConditions: []
     requireChainObservationContext: 0
-    effectsName: RestEnemyHp3OrLess_SelectSingle
+    effectsName: RestEnemyHp3OrLess_Select1or2_IfOwnerHasLinkedJupitris
     effects: []
     activationCost: 0
     oncePerTurn: 0
@@ -46,63 +46,7 @@ MonoBehaviour:
   - timing: 8
     activationConditions: []
     requireChainObservationContext: 0
-    effectsName: RestEnemyHp3OrLess_SelectSingle
-    effects: []
-    activationCost: 0
-    oncePerTurn: 0
-    observedUnitTriggerKind: -1
-  - timing: 12
-    activationConditions:
-    - boardSide: 0
-      checkKind: 27
-      turnCheck: -1
-      feature: {fileID: 11400000, guid: a174bf8c4e0f41edac6f80c667cf4e92, type: 2}
-      featureId: 49
-      features: []
-      featureIds: 
-      minimumCount: 1
-      levelAggregate: 0
-      compareOp: 0
-      compareValue: 0
-      unitCountCompareOp: 0
-      unitCountThreshold: 0
-      pilotCardId: 0
-      trashCardId: 0
-      pilotLevelThreshold: 0
-      activationStatTarget: -1
-      observedCardType: 0
-      destroyedByOwnerRelation: 0
-      cardNameContains: 
-    requireChainObservationContext: 0
-    effectsName: RestEnemyHp3OrLess_Select1to2
-    effects: []
-    activationCost: 0
-    oncePerTurn: 0
-    observedUnitTriggerKind: -1
-  - timing: 8
-    activationConditions:
-    - boardSide: 0
-      checkKind: 27
-      turnCheck: -1
-      feature: {fileID: 11400000, guid: a174bf8c4e0f41edac6f80c667cf4e92, type: 2}
-      featureId: 49
-      features: []
-      featureIds: 
-      minimumCount: 1
-      levelAggregate: 0
-      compareOp: 0
-      compareValue: 0
-      unitCountCompareOp: 0
-      unitCountThreshold: 0
-      pilotCardId: 0
-      trashCardId: 0
-      pilotLevelThreshold: 0
-      activationStatTarget: -1
-      observedCardType: 0
-      destroyedByOwnerRelation: 0
-      cardNameContains: 
-    requireChainObservationContext: 0
-    effectsName: RestEnemyHp3OrLess_Select1to2
+    effectsName: RestEnemyHp3OrLess_Select1or2_IfOwnerHasLinkedJupitris
     effects: []
     activationCost: 0
     oncePerTurn: 0

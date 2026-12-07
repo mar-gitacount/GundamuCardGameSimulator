@@ -85,6 +85,16 @@ public static class CardPrintedKeywordExtensions
             }
 
             string effectsName = timed.effectsName ?? string.Empty;
+            if (!result.HasRepair
+                && string.Equals(
+                    effectsName.Trim(),
+                    "GrantRepair1_WhileOtherUnitWithFeature",
+                    System.StringComparison.Ordinal))
+            {
+                result.HasRepair = true;
+                result.RepairAmount = 1;
+            }
+
             bool nameLooksLikeSupport =
                 effectsName.IndexOf("Support", System.StringComparison.OrdinalIgnoreCase) >= 0;
             bool resolvedLooksLikeSupport = TryGetSupportApFromResolved(timed, out int supportApFromResolved);

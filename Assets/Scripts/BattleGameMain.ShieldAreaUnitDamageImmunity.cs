@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -255,5 +256,118 @@ public partial class BattleGameMain
         }
 
         return ResolveCardOwner(unitSource.transform);
+    }
+
+    /// <summary>
+    /// レストの味方フリーダム等：味方の実シールドは相手ユニットのバトルダメージを受けない。
+    /// 配備ベース／EXベースは無効化しない。
+    /// </summary>
+    private bool ShouldIgnoreAllyShieldCardsBattleDamageFromEnemyUnit(
+        Gundam2024RuleScript.PlayerSide targetSide,
+        CardController sourceUnit,
+        PlayerType? sourceOwnerOverride = null)
+    {
+        CardController unitSource = ResolveUnitSourceForShieldAreaDamage(sourceUnit);
+        if (unitSource == null || unitSource.Data == null || !unitSource.Data.IsUnitLike())
+        {
+            return false;
+        }
+
+        PlayerType targetOwner = targetSide == Gundam2024RuleScript.PlayerSide.Player
+            ? PlayerType.Player
+            : PlayerType.Enemy;
+        PlayerType sourceOwner = sourceOwnerOverride
+            ?? ResolveUnitOwnerForShieldAreaDamageSource(unitSource);
+        if (sourceOwner == targetOwner)
+        {
+            return false;
+        }
+
+        if (HasRestedAllyShieldBattleDamageImmunityOnZone(playerBattleZoneCards, targetOwner)
+            || HasRestedAllyShieldBattleDamageImmunityOnZone(enemyBattleZoneCards, targetOwner))
+        {
+            Debug.Log(
+                $"[Freedom] Ally shields ignore battle dmg from "
+                + $"{unitSource.Data.cardName}(id:{unitSource.Data.id}) owner:{targetOwner}");
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool HasRestedAllyShieldBattleDamageImmunityOnZone(
+        List<CardController> zone,
+        PlayerType ownerType)
+    {
+        if (zone == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            if (UnitGrantsAllyShieldBattleDamageImmunityWhileRested(zone[i], ownerType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool UnitGrantsAllyShieldBattleDamageImmunityWhileRested(
+        CardController unit,
+        PlayerType ownerType)
+    {
+        if (unit == null
+            || unit.Data == null
+            || !unit.Data.IsUnitLike()
+            || unit.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        if (ResolveBattleZoneUnitOwner(unit) != ownerType
+            && !IsUnitInSideBattleZoneList(unit, ownerType))
+        {
+            return false;
+        }
+
+        if (!UnitLooksRested(unit) && !unit.IsRestState)
+        {
+            return false;
+        }
+
+        return CardHasAllyShieldsBattleDamageImmunityMarker(unit.Data)
+            || CardHasAllyShieldsBattleDamageImmunityMarker(unit.MountedPilot?.Data);
+    }
+
+    private static bool CardHasAllyShieldsBattleDamageImmunityMarker(CardData data)
+    {
+        if (data?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int ti = 0; ti < data.timedEffects.Count; ti++)
+        {
+            TimedEffectData timed = data.timedEffects[ti];
+            if (timed == null || !timed.HasResolvedEffects())
+            {
+                continue;
+            }
+
+            IReadOnlyList<EffectData> effects = timed.GetResolvedEffects();
+            for (int ei = 0; ei < effects.Count; ei++)
+            {
+                if (effects[ei] != null
+                    && effects[ei].type == EffectType.AllyShieldsImmunityFromEnemyUnitBattleDamageWhileRested)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

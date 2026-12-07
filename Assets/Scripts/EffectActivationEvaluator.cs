@@ -61,7 +61,7 @@ public sealed class EffectActivationContext
     /// <summary>このターン中にオーナーが効果で自分のリソースをアクティブにしたか。</summary>
     public bool OwnerActivatedResourceByEffectThisTurn { get; }
 
-    /// <summary>オーナーの配備ベースが生存している。</summary>
+    /// <summary>オーナーのシールドエリアに配備ベースカードまたは EX ベースがある。</summary>
     public bool OwnerHasDeployedBase { get; }
 
     /// <summary>相手のシールドエリアに配備ベースカードがある（EXベースは含まない）。</summary>
@@ -75,6 +75,9 @@ public sealed class EffectActivationContext
 
     /// <summary>効果オーナーの EX リソース枚数。-1 なら未設定。</summary>
     public int OwnerExResource { get; }
+
+    /// <summary>相手の EX リソース枚数。-1 なら未設定。</summary>
+    public int OpponentExResource { get; }
 
     /// <summary>
     /// このターン中、オーナーがユニット効果に支払ったコスト合計。-1 なら未設定。
@@ -110,6 +113,12 @@ public sealed class EffectActivationContext
     /// （切り離し・トラッシュ送付後も ScriptableObject として参照できる）。
     /// </summary>
     public CardData DestroyedUnitMountedPilotData { get; }
+
+    /// <summary>
+    /// このターン中、オーナーの味方ユニットがバトルダメージで相手ユニットを破壊したとき、
+    /// そのキル元ユニットが持っていた Feature ID。
+    /// </summary>
+    public IReadOnlyList<int> OwnerAllyBattleDamageKillFeatureIdsThisTurn { get; }
 
     public EffectActivationContext(
         BattleGameMain.PlayerType ownerType,
@@ -147,7 +156,9 @@ public sealed class EffectActivationContext
         bool opponentUnitsHaveAttackedThisTurn = false,
         int opponentShieldCount = -1,
         CardData destroyedUnitMountedPilotData = null,
-        bool opponentHasDeployedBase = false)
+        bool opponentHasDeployedBase = false,
+        int opponentExResource = -1,
+        IReadOnlyList<int> ownerAllyBattleDamageKillFeatureIdsThisTurn = null)
     {
         OwnerType = ownerType;
         SourceCard = sourceCard;
@@ -185,6 +196,9 @@ public sealed class EffectActivationContext
         OpponentShieldCount = opponentShieldCount;
         DestroyedUnitMountedPilotData = destroyedUnitMountedPilotData;
         OpponentHasDeployedBase = opponentHasDeployedBase;
+        OpponentExResource = opponentExResource;
+        OwnerAllyBattleDamageKillFeatureIdsThisTurn =
+            ownerAllyBattleDamageKillFeatureIdsThisTurn ?? System.Array.Empty<int>();
     }
 
     public EffectActivationContext WithFrozenOwnerBattleAliveUnitCount(int count)
@@ -261,7 +275,9 @@ public sealed class EffectActivationContext
             OpponentUnitsHaveAttackedThisTurn,
             OpponentShieldCount,
             DestroyedUnitMountedPilotData,
-            OpponentHasDeployedBase);
+            OpponentHasDeployedBase,
+            OpponentExResource,
+            OwnerAllyBattleDamageKillFeatureIdsThisTurn);
     }
 }
 
@@ -445,6 +461,16 @@ public static class EffectActivationEvaluator
             return EvaluateSourceUnitIsNotRest(ctx);
         }
 
+        if (c.checkKind == EffectActivationCheckKind.SourcePilotMountedThisTurn)
+        {
+            return EvaluateSourcePilotMountedThisTurn(ctx);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.OwnerAllyFeatureUnitDestroyedEnemyByBattleDamageThisTurn)
+        {
+            return EvaluateOwnerAllyFeatureUnitDestroyedEnemyByBattleDamageThisTurn(c, ctx);
+        }
+
         if (c.checkKind == EffectActivationCheckKind.SourceHasOwnerEffectDestroyArmed)
         {
             return EvaluateSourceHasOwnerEffectDestroyArmed(ctx);
@@ -523,6 +549,11 @@ public static class EffectActivationEvaluator
         if (c.checkKind == EffectActivationCheckKind.OwnerExResource)
         {
             return EvaluateOwnerExResource(c, ctx);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.OpponentExResource)
+        {
+            return EvaluateOpponentExResource(c, ctx);
         }
 
         if (c.checkKind == EffectActivationCheckKind.DestroyedByBattleDamage)
@@ -1309,8 +1340,46 @@ public static class EffectActivationEvaluator
         }
 
         IReadOnlyList<int> trashIds = ResolveTrashZone(ctx, c.boardSide);
+        List<int> combined = trashIds != null ? new List<int>(trashIds) : new List<int>();
+        TryIncludeResolvingCommandInOwnerTrashCount(ctx, c, combined);
         int need = Mathf.Max(1, c.minimumCount);
-        return TrashCardQuery.HasCardNameContainsAtLeast(trashIds, c.cardNameContains, need);
+        return TrashCardQuery.HasCardNameContainsAtLeast(combined, c.cardNameContains, need);
+    }
+
+    /// <summary>
+    /// 手札コマンド解決中はまだトラッシュ未送付のため、オーナー・トラッシュ条件に発動元自身を1枚含める。
+    /// </summary>
+    private static void TryIncludeResolvingCommandInOwnerTrashCount(
+        EffectActivationContext ctx,
+        EffectActivationCondition c,
+        List<int> trashIds)
+    {
+        if (ctx?.SourceCard?.Data == null || c == null || trashIds == null)
+        {
+            return;
+        }
+
+        if (!ctx.SourceCard.Data.IsCommand())
+        {
+            return;
+        }
+
+        if (c.boardSide == EffectBoardSide.OpponentTrash)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(c.cardNameContains)
+            || !CardNameContainsMatcher.Matches(ctx.SourceCard.Data.cardName, c.cardNameContains))
+        {
+            return;
+        }
+
+        int cardId = ctx.SourceCard.Data.id;
+        if (cardId > 0)
+        {
+            trashIds.Add(cardId);
+        }
     }
 
     private static bool EvaluatePriorChainPickedHasFeature(EffectActivationCondition c, EffectActivationContext ctx)
@@ -1708,6 +1777,57 @@ public static class EffectActivationEvaluator
         return card != null && !card.IsRestState;
     }
 
+    private static bool EvaluateSourcePilotMountedThisTurn(EffectActivationContext ctx)
+    {
+        CardController unit = ResolveLinkConditionUnit(ctx);
+        return unit != null && unit.HasPilotMountedThisTurn;
+    }
+
+    /// <summary>
+    /// このターン中のバトルダメージ撃破キル元 Feature が、条件の Feature（OR）と重なるか。
+    /// </summary>
+    private static bool EvaluateOwnerAllyFeatureUnitDestroyedEnemyByBattleDamageThisTurn(
+        EffectActivationCondition c,
+        EffectActivationContext ctx)
+    {
+        if (ctx == null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<int> recorded = ctx.OwnerAllyBattleDamageKillFeatureIdsThisTurn;
+        if (recorded == null || recorded.Count == 0)
+        {
+            return false;
+        }
+
+        IReadOnlyList<CardFeatureData> required = c.GetActivationFeatures();
+        if (required == null || required.Count == 0)
+        {
+            return true;
+        }
+
+        HashSet<int> recordedSet = new HashSet<int>();
+        for (int i = 0; i < recorded.Count; i++)
+        {
+            if (recorded[i] > 0)
+            {
+                recordedSet.Add(recorded[i]);
+            }
+        }
+
+        for (int i = 0; i < required.Count; i++)
+        {
+            CardFeatureData feature = required[i];
+            if (feature != null && feature.id > 0 && recordedSet.Contains(feature.id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool EvaluateSourceHasOwnerEffectDestroyArmed(EffectActivationContext ctx)
     {
         return ctx?.SourceCard != null && ctx.SourceCard.HasOwnerEffectDestroyArmed;
@@ -1930,6 +2050,16 @@ public static class EffectActivationEvaluator
         return CompareInts(ctx.OwnerExResource, c.compareValue, c.compareOp);
     }
 
+    private static bool EvaluateOpponentExResource(EffectActivationCondition c, EffectActivationContext ctx)
+    {
+        if (c == null || ctx == null || ctx.OpponentExResource < 0)
+        {
+            return false;
+        }
+
+        return CompareInts(ctx.OpponentExResource, c.compareValue, c.compareOp);
+    }
+
     private static bool EvaluateOpponentHandCountAtLeast(EffectActivationCondition c, EffectActivationContext ctx)
     {
         if (c == null || ctx == null)
@@ -2020,6 +2150,8 @@ public static class EffectActivationEvaluator
     private const string GrantRepair1WhileMountedOnBlueHostEffectName = "GrantRepair1_WhileMountedOnBlueHost";
     private const string GrantRepair1WhileLinkedEffectName = "GrantRepair1_WhileLinked";
     private const string GrantRepair2WhileLinkedEffectName = "GrantRepair2_WhileLinked";
+    private const string GrantRepair2WhilePairedEffectName = "GrantRepair2_WhilePaired";
+    private const string GrantRepair1WhileOtherUnitWithFeatureEffectName = "GrantRepair1_WhileOtherUnitWithFeature";
 
     private static bool EvaluateSourceMountHostHasRepair(EffectActivationContext ctx)
     {
@@ -2034,10 +2166,10 @@ public static class EffectActivationEvaluator
             host = ctx?.SourceCard;
         }
 
-        return HostUnitHasRepairKeyword(host);
+        return HostUnitHasRepairKeyword(host, ctx);
     }
 
-    private static bool HostUnitHasRepairKeyword(CardController host)
+    private static bool HostUnitHasRepairKeyword(CardController host, EffectActivationContext ctx = null)
     {
         if (host == null || !host.IsRepairEligibleUnit())
         {
@@ -2066,6 +2198,51 @@ public static class EffectActivationEvaluator
             && PilotHasNamedRepairEffect(host.MountedPilot.Data, GrantRepair1WhileMountedOnBlueHostEffectName))
         {
             return true;
+        }
+
+        if (host.Data != null
+            && host.MountedPilot?.Data != null
+            && host.MountedPilot.Data.IsPilot()
+            && HostCardDataHasNamedRepairEffect(host.Data, GrantRepair2WhilePairedEffectName))
+        {
+            return true;
+        }
+
+        if (host.Data != null
+            && HostCardDataHasNamedRepairEffect(host.Data, GrantRepair1WhileOtherUnitWithFeatureEffectName)
+            && HostMeetsGrantRepair1WhileOtherUnitWithFeature(host, ctx))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool HostMeetsGrantRepair1WhileOtherUnitWithFeature(
+        CardController host,
+        EffectActivationContext ctx)
+    {
+        if (host?.Data?.timedEffects == null || ctx == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < host.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = host.Data.timedEffects[i];
+            if (timed == null
+                || !string.Equals(
+                    timed.effectsName?.Trim(),
+                    GrantRepair1WhileOtherUnitWithFeatureEffectName,
+                    System.StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (AreTimedConditionsMet(timed, ctx))
+            {
+                return true;
+            }
         }
 
         return false;

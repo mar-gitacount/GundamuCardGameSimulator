@@ -21,14 +21,19 @@ public partial class BattleGameMain
         List<EffectData> mainEffects = CollectFreeOnMainEffectsFromCardData(sourceCard.Data);
         if (mainEffects.Count == 0)
         {
+            mainEffects = CollectMountedCardOnActionEffectsForFreeActivation(sourceCard.Data);
+        }
+
+        if (mainEffects.Count == 0)
+        {
             Debug.Log(
-                $"[ActivateSelfOnMain] OnMain なし: {sourceCard.Data.cardName}(id:{sourceCard.Data.id})。スキップ。");
+                $"[ActivateSelfOnMain] OnMain / OnAction なし: {sourceCard.Data.cardName}(id:{sourceCard.Data.id})。スキップ。");
             onComplete?.Invoke();
             return;
         }
 
         Debug.Log(
-            $"[ActivateSelfOnMain] {sourceCard.Data.cardName}(id:{sourceCard.Data.id}) の【メイン】を "
+            $"[ActivateSelfOnMain] {sourceCard.Data.cardName}(id:{sourceCard.Data.id}) の【メイン／アクション】を "
             + $"コストなしで発動 (effects:{mainEffects.Count})");
 
         CardData commandData = sourceCard.Data;

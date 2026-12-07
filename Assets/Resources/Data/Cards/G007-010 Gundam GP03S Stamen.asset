@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb320e6489da1ee42a0daff0b0f579e0, type: 3}
+  m_Name: G007-010 Gundam GP03S Stamen
+  m_EditorClassIdentifier: 
+  id: 1007010
+  gcgOfficialId: GD07-010
+  cardName: Gundam GP03S Stamen
+  cost: 3
+  level: 3
+  power: 4
+  hp: 5
+  imageName: {fileID: 0}
+  image: {fileID: 0}
+  imageAddress: Data/Images/G007-010_Gundam GP03S Stamen
+  version: 7
+  sourceType: 1
+  productLine: 1
+  boosterSet: 7
+  starterSet: 0
+  eternalBoosterSet: 0
+  sourceTitle: 22
+  filterType: 0
+  color: 2
+  hasSecondaryColor: 0
+  secondaryColor: 0
+  type: 0
+  battleZones: 3
+  attackFlg: 0
+  timedEffects: []
+  features:
+  - {fileID: 11400000, guid: f0806d06000000000000000000000080, type: 2}
+  pilotIds: []
+  link:
+  - pilotCardId: 0
+    linkPilotIds: []
+    linkPilotIdIds: 
+    pilotFeatures:
+    - {fileID: 11400000, guid: bc4ab29b2cefd89469a4694cad1690ab, type: 2}
+    pilotFeatureIds: 
+  - pilotCardId: 0
+    linkPilotIds: []
+    linkPilotIdIds: 
+    pilotFeatures:
+    - {fileID: 11400000, guid: f0806d06000000000000000000000080, type: 2}
+    pilotFeatureIds: 
+  pilotMountOnPilotMountedSource: 0
+  pilotMountOnPilotMountedOrder: 1
+  isBlocker: 1
+  isDeployTurnAttack: 0
+  isNotDirectAttack: 0
+  isShieldToken: 0
+  isRepair: 0
+  repairAmount: 0
+  notUsedOnline: 0
+  preRelease: 1
+  hideFromCardList: 0
+  cannotMountPilot: 0
+  gcgId:
+    setKind: 2
+    setNumber: 7
+    cardNumber: 10

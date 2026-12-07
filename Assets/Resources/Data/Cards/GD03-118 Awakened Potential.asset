@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000375
   gcgOfficialId: GD03-118
-  cardName: Awakened Potential
+  cardName: 能力の覚醒
   cost: 1
   level: 4
   power: 0
@@ -46,7 +46,7 @@ MonoBehaviour:
   - timing: 8
     activationConditions: []
     requireChainObservationContext: 0
-    effectsName: BounceRestEnemyLv4OrLess_SelectSingle
+    effectsName: BounceRestEnemyLv4ThenMayGrantAllyBlockerIfAwakenedPotentialTrash2
     effects: []
     activationCost: 0
     oncePerTurn: 0

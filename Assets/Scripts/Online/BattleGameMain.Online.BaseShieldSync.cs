@@ -391,7 +391,10 @@ public partial class BattleGameMain
         rule.ClearDeployedBaseCard();
     }
 
-    private void ApplyRemoteDeployedBaseHpUpdate(Gundam2024RuleScript.PlayerSide defenderSide, int defenderDeployedBaseHpAfter)
+    private void ApplyRemoteDeployedBaseHpUpdate(
+        Gundam2024RuleScript.PlayerSide defenderSide,
+        int defenderDeployedBaseHpAfter,
+        int baseOnDestroyedRequestId = 0)
     {
         if (defenderDeployedBaseHpAfter < 0)
         {
@@ -422,6 +425,12 @@ public partial class BattleGameMain
                     queued.DestroyAfterPick = true;
                     _argamaAfterDamageStep = queued;
                 }
+                else if (TryBeginOwnerDeployedBaseOnDestroyedResolution(baseCard, baseOnDestroyedRequestId))
+                {
+                    Debug.Log(
+                        $"[OnDestroyed][Online] owner resolve deployed base "
+                        + $"{baseCard.Data.cardName} request:{baseOnDestroyedRequestId}");
+                }
                 else
                 {
                     SendDeployedBaseToTrash(baseCard, ownerType, rule);
@@ -431,6 +440,7 @@ public partial class BattleGameMain
             }
 
             SyncBaseZoneHeaderDisplay(defenderSide);
+            RefreshConditionalBlockerAbilities();
             return;
         }
 

@@ -159,6 +159,27 @@ public partial class BattleGameMain
         RefreshConditionalBlockerAbilitiesOnZone(playerBattleZoneCards, PlayerType.Player);
         RefreshConditionalBlockerAbilitiesOnZone(enemyBattleZoneCards, PlayerType.Enemy);
         RefreshConditionalFieldSelfStatPassives();
+        RefreshKeywordIconsOnAllBattleUnits();
+    }
+
+    /// <summary>条件付き《高機動》などのキーワードアイコンを盤面状態から付け直す。</summary>
+    private void RefreshKeywordIconsOnAllBattleUnits()
+    {
+        RefreshKeywordIconsOnZone(playerBattleZoneCards);
+        RefreshKeywordIconsOnZone(enemyBattleZoneCards);
+    }
+
+    private static void RefreshKeywordIconsOnZone(List<CardController> zone)
+    {
+        if (zone == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            zone[i]?.RefreshKeywordIconOverlay();
+        }
     }
 
     private static string MakeFieldConditionalSelfStatSourceKey(CardController unit, int blockIndex)
@@ -288,6 +309,19 @@ public partial class BattleGameMain
             && timed.HasCompareFieldUnitTokenCountActivationRequirement();
     }
 
+    /// <summary>
+    /// ユニット自身：このユニット以外の指定 Feature 味方ユニットがいる間の Self AP（ハイザック等）。
+    /// </summary>
+    private static bool IsFieldUnitOwnerHasOtherUnitWithFeatureSelfStatPassive(TimedEffectData timed, bool isPilotSource)
+    {
+        return !isPilotSource
+            && timed != null
+            && timed.HasResolvedEffects()
+            && timed.HasActivationConditions()
+            && timed.ContainsOnlySelfStatBuffDebuffEffects()
+            && timed.HasOwnerHasOtherUnitWithFeatureActivationRequirement();
+    }
+
     /// <summary>ユニット自身：味方配備ベースがある間の Self AP（メッサー等）。</summary>
     private static bool IsFieldUnitOwnerHasDeployedBaseSelfStatPassive(TimedEffectData timed, bool isPilotSource)
     {
@@ -359,6 +393,18 @@ public partial class BattleGameMain
             && timed.HasOwnerHandCountSelfStatValueScale();
     }
 
+    /// <summary>
+    /// トラッシュのカード名が異なる〔特徴〕パイロット／コマンド数だけ Self AP。
+    /// ユニット本体・搭乗パイロットどちらでも可（バーナード等）。
+    /// </summary>
+    private static bool IsTrashDistinctNameSelfStatPassive(TimedEffectData timed)
+    {
+        return timed != null
+            && timed.HasResolvedEffects()
+            && timed.ContainsOnlySelfStatBuffDebuffEffects()
+            && timed.HasDistinctTrashPilotOrCommandNameValueScale();
+    }
+
     /// <summary>プレイヤー Lv 条件の Self AP（AGE-1 タイタス C 等）。</summary>
     private static bool IsFieldUnitOwnerLevelSelfStatPassive(TimedEffectData timed, bool isPilotSource)
     {
@@ -397,7 +443,9 @@ public partial class BattleGameMain
                 && !IsFieldUnitOpponentUnitStatSelfStatPassive(timed, isPilotSource)
                 && !IsFieldUnitOwnerHasDeployedBaseSelfStatPassive(timed, isPilotSource)
                 && !IsFieldUnitOpponentHasNoBaseSelfStatPassive(timed, isPilotSource)
-                && !IsFieldUnitOwnerTokenCountSelfStatPassive(timed, isPilotSource))
+                && !IsFieldUnitOwnerTokenCountSelfStatPassive(timed, isPilotSource)
+                && !IsFieldUnitOwnerHasOtherUnitWithFeatureSelfStatPassive(timed, isPilotSource)
+                && !IsTrashDistinctNameSelfStatPassive(timed))
             {
                 continue;
             }
@@ -471,8 +519,9 @@ public partial class BattleGameMain
                 continue;
             }
 
-            EffectActivationContext context = BuildActivationContext(ownerType, unit);
-            bool enabled = unit.IsBlockerEligible(context);
+            PlayerType unitOwner = ResolveBattleZoneUnitOwner(unit);
+            EffectActivationContext context = BuildActivationContext(unitOwner, unit);
+            bool enabled = unit.IsBlockerEligible(context) || unit.HasCopiedBlockerUntilEndOfTurn;
             bool changed = unit.HasBlockerAbility != enabled;
             unit.SetRuntimeBlockerAbility(enabled);
             if (changed)

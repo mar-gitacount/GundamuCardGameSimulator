@@ -242,6 +242,59 @@ public partial class BattleGameMain
     }
 
     /// <summary>
+    /// 最もHPが低いユニットが1体でも、同じ印刷レベル（CardData.level）の相手が他にいれば候補へ戻す。
+    /// GD03-049：同Lvがいるときは選択 UI で破壊先を選ぶ。
+    /// </summary>
+    private void AppendSamePrintedLevelEnemiesForLowestHpDestroy(
+        PlayerType ownerType,
+        EffectData effect,
+        List<CardController> candidates)
+    {
+        if (candidates == null
+            || candidates.Count != 1
+            || effect == null
+            || effect.type != EffectType.Destroy
+            || !effect.autoSelectLowestUnitStat
+            || effect.GetTargetUnitFilterStat() != EffectTargetUnitFilterStat.HP)
+        {
+            return;
+        }
+
+        CardController seed = candidates[0];
+        if (seed?.Data == null || !seed.Data.IsUnitLike())
+        {
+            return;
+        }
+
+        int printedLevel = seed.Data.level;
+        List<CardController> enemies = ownerType == PlayerType.Player
+            ? enemyBattleZoneCards
+            : playerBattleZoneCards;
+        if (enemies == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            CardController unit = enemies[i];
+            if (unit == null
+                || unit.Data == null
+                || !unit.Data.IsUnitLike()
+                || unit.CurrentHp <= 0
+                || unit.Data.level != printedLevel)
+            {
+                continue;
+            }
+
+            if (!candidates.Contains(unit))
+            {
+                candidates.Add(unit);
+            }
+        }
+    }
+
+    /// <summary>
     /// autoSelectHighestUnitStat 時、最高値以外を除外する。
     /// 同値が複数いる場合は候補を残し、呼び出し側で選択 UI を出す。
     /// </summary>

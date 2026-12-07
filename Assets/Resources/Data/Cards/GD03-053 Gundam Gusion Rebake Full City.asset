@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000314
   gcgOfficialId: GD03-053
-  cardName: Gundam Gusion Rebake Full City
+  cardName: ガンダム・グシオンリベイクフルシティ
   cost: 5
   level: 6
   power: 5
@@ -34,7 +34,35 @@ MonoBehaviour:
   type: 0
   battleZones: 3
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 37
+    activationConditions:
+    - boardSide: -1
+      checkKind: 4
+      turnCheck: 0
+      feature: {fileID: 0}
+      featureId: 0
+      features: []
+      featureIds: 
+      minimumCount: 1
+      levelAggregate: 0
+      compareOp: 0
+      compareValue: 0
+      unitCountCompareOp: 0
+      unitCountThreshold: 0
+      pilotCardId: 0
+      trashCardId: 0
+      pilotLevelThreshold: 0
+      activationStatTarget: -1
+      observedCardType: 0
+      destroyedByOwnerRelation: 0
+      cardNameContains: 
+    requireChainObservationContext: 0
+    effectsName: RestEnemyUnitLv4OrLess_SelectSingle
+    effects: []
+    activationCost: 0
+    oncePerTurn: 1
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: e8b1c2d3f4a54607b9c0d1e2f3a4b5c6, type: 2}
   - {fileID: 11400000, guid: bd413e1e04b1425b9fe43d31098a94f3, type: 2}

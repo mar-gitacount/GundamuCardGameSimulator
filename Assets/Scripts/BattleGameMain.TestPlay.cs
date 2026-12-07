@@ -1153,6 +1153,7 @@ public partial class BattleGameMain
                 int next = Mathf.Max(0, current + delta);
                 gundamRule.SetExBasePoints(side, next);
                 SyncBaseZoneHeaderDisplay(side);
+                RefreshConditionalBlockerAbilities();
                 Debug.Log($"[TestPlay] EX Base HP {side} → {next}");
             },
             null,

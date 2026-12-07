@@ -12,6 +12,30 @@ public static class CardBlockerExtensions
     }
 
     /// <summary>
+    /// 《ブロッカー》に OnEnemyAttack の発動条件があるか
+    /// （GD02-076 バスターの AP 条件、GD03-068 端白星の味方ベース条件など）。
+    /// 条件未達の間はランタイムブロッカー／盾アイコンを出さない。
+    /// </summary>
+    public static bool HasConditionalBlockerActivationGate(this CardData card)
+    {
+        if (card?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < card.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = card.timedEffects[i];
+            if (IsConditionalBlockerGateTimed(timed))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// 効果対象の《ブロッカー》判定（メインフェイズ含む）。
     /// ランタイムの「今ブロックできる」ではなく、印刷／付与のブロッカーを見る。
     /// </summary>
@@ -27,7 +51,8 @@ public static class CardBlockerExtensions
             return true;
         }
 
-        if (unit.Data.IsBlockerUnit())
+        // 条件付き《ブロッカー》は印刷フラグではなくランタイム（HasBlockerAbility）を使う。
+        if (unit.Data.IsBlockerUnit() && !unit.Data.HasConditionalBlockerActivationGate())
         {
             return true;
         }
@@ -129,7 +154,7 @@ public static class CardBlockerExtensions
         for (int i = 0; i < card.timedEffects.Count; i++)
         {
             TimedEffectData timed = card.timedEffects[i];
-            if (timed == null || timed.timing != EffectTiming.OnEnemyAttack || !timed.HasActivationConditions())
+            if (!IsConditionalBlockerGateTimed(timed))
             {
                 continue;
             }
@@ -142,6 +167,17 @@ public static class CardBlockerExtensions
         }
 
         return true;
+    }
+
+    private static bool IsConditionalBlockerGateTimed(TimedEffectData timed)
+    {
+        if (timed == null || !timed.HasActivationConditions())
+        {
+            return false;
+        }
+
+        return timed.timing == EffectTiming.OnEnemyAttack
+            || timed.HasOwnerHasDeployedBaseActivationRequirement();
     }
 
     /// <summary>旧データ互換: OnEnemyAttack + BlockRedirect 効果。</summary>

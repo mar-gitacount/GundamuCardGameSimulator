@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000379
   gcgOfficialId: GD03-122
-  cardName: Veteran Tactics
+  cardName: 老練な戦法
   cost: 1
   level: 2
   power: 0
@@ -46,7 +46,8 @@ MonoBehaviour:
   features:
   - {fileID: 11400000, guid: 09da38c0800e41acb3468a347c785209, type: 2}
   - {fileID: 11400000, guid: 4fae91baea994a8296873b6e879e97ca, type: 2}
-  pilotIds: []
+  pilotIds:
+  - {fileID: 11400000, guid: 579dca664a1e4c82a6101d1abf311586, type: 2}
   link: []
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1

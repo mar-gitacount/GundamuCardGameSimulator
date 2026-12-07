@@ -51,6 +51,10 @@ public enum CardSourceTitle
     MobileSuitGundamZZ = 21,
     [InspectorName("Mobile Suit Gundam 0083: Stardust Memory")]
     Gundam0083 = 22,
+    [InspectorName("Mobile Suit Gundam: The 08th MS Team")]
+    Gundam08thMsTeam = 23,
+    [InspectorName("G-Saviour")]
+    GSaviour = 24,
 }
 
 /// <summary>作品タイトルの表示・検索用。</summary>
@@ -104,6 +108,10 @@ public static class CardSourceTitleNames
                 return "Mobile Suit Gundam ZZ";
             case CardSourceTitle.Gundam0083:
                 return "Mobile Suit Gundam 0083: Stardust Memory";
+            case CardSourceTitle.Gundam08thMsTeam:
+                return "Mobile Suit Gundam: The 08th MS Team";
+            case CardSourceTitle.GSaviour:
+                return "G-Saviour";
             default:
                 return "-";
         }

@@ -21,7 +21,7 @@ MonoBehaviour:
   hp: 4
   imageName: {fileID: 0}
   image: {fileID: 0}
-  imageAddress: Data/Images/ST05-001_Gundam Barbatos 4th Form
+  imageAddress: Data/Images/T-017_Gundam Barbatos 4th Form
   version: 3
   sourceType: 1
   productLine: 1

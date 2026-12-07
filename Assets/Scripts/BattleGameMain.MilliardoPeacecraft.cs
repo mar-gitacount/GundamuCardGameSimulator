@@ -295,6 +295,7 @@ public partial class BattleGameMain
             side,
             target,
             hpBefore);
+        NotifyAllyUnitTookEffectDamageIfNeeded(target, hpBefore);
         QueueOnlineUnitDamage(
             target,
             ResolveUnitKillSourceForTrash(milliardoSource, target),

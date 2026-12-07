@@ -82,6 +82,7 @@ MonoBehaviour:
       grantAttackFlagOnlyIfOff: 1
       revealDiscardedToOpponent: 0
       forbidSkipHandDiscard: 0
+      forbidSkipUnitPick: 1
       revealDrawnToPlayer: 0
       filterTargetIsBlocker: 0
       selectMinCount: 0
@@ -145,6 +146,7 @@ MonoBehaviour:
       grantAttackFlagOnlyIfOff: 1
       revealDiscardedToOpponent: 0
       forbidSkipHandDiscard: 0
+      forbidSkipUnitPick: 1
       revealDrawnToPlayer: 0
       filterTargetIsBlocker: 0
       selectMinCount: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000383
   gcgOfficialId: GD03-126
-  cardName: Cyclops Team
+  cardName: サイクロプス隊
   cost: 1
   level: 4
   power: 0
@@ -32,7 +32,7 @@ MonoBehaviour:
   filterType: 0
   color: 1
   type: 3
-  battleZones: 0
+  battleZones: 2
   attackFlg: 0
   timedEffects:
   - timing: 5
@@ -53,8 +53,8 @@ MonoBehaviour:
     observedUnitTriggerKind: -1
   - timing: 0
     activationConditions:
-    - boardSide: 0
-      checkKind: 12
+    - boardSide: -1
+      checkKind: -1
       turnCheck: 1
       feature: {fileID: 0}
       featureId: 0

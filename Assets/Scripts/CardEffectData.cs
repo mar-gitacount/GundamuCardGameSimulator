@@ -118,6 +118,29 @@ public enum EffectTiming
     /// 配備ベース等の場の監視カードが解決する（GD03-128 ドリテア）。ターン1回は timed.oncePerTurn。
     /// </summary>
     OnAllyUnitRestedByOpponentEffect = 36,
+    /// <summary>
+    /// 自分のターン中、〔鉄華団〕／〔テイワズ〕の自分のユニットが効果ダメージを受けたとき。
+    /// 場の監視カードが解決する（GD03-053 グシオンリベイクフルシティ、GD03-129 ホタルビ）。自軍効果も含む。
+    /// ターン1回は timed.oncePerTurn。
+    /// </summary>
+    OnAllyUnitTookEffectDamage = 37,
+    /// <summary>
+    /// 自分のターン中、このユニットが効果ダメージを受けたとき（実 HP 減少時）。
+    /// 相手・自軍の効果ダメージの両方を含む。戦闘ダメージでは発火しない。
+    /// ターン1回は timed.oncePerTurn（GD03-060 CGSモビルワーカー指揮官機）。
+    /// </summary>
+    OnThisUnitTookEffectDamage = 38,
+    /// <summary>
+    /// レストのこのユニットが効果でアクティブになったとき（スタートフェイズの立て直しは含まない）。
+    /// ユニット本体と搭乗パイロットの timedEffects を解決する（GD03-098 グラハム・エーカー）。
+    /// </summary>
+    OnThisUnitActivatedByEffect = 39,
+    /// <summary>
+    /// 自分のターン中、自分のユニットが相手のユニットにバトルダメージを与えたとき。
+    /// 場の監視ユニットが解決する（GD03-076 フリーダムガンダム（ミーティア））。
+    /// ターン1回は timed.oncePerTurn。与えた相手ユニットを対象にする。
+    /// </summary>
+    OnAllyDealtBattleDamageToEnemyUnit = 40,
 }
 
 public enum EffectType
@@ -487,7 +510,8 @@ public enum EffectType
     PreventEnemyActivateByEnemyEffectsDuringPair,
     /// <summary>
     /// トラッシュにあるこのカードの印刷 Lv / Cost を value 下げる（GD06-050 レジェンド等）。
-    /// timed.activationConditions（例: OwnerHasLinkedUnitWithFeature 〔ZAFT〕）を満たすときのみ。
+    /// statTarget=Cost ならコストのみ（GD03-058 ファルシア）。Level なら Lv のみ。
+    /// 未指定 / Both は Lv と Cost の両方。timed.activationConditions を満たすときのみ。
     /// コスト支払い配備の判定・消費で参照する。ApplyEffect はマーカーのみ。
     /// </summary>
     ModifyTrashPrintedCostAndLevel,
@@ -501,7 +525,27 @@ public enum EffectType
     /// 常時。相手のターン中、このユニットとバトルしている相手ユニットは《先制攻撃》を得る
     /// （GD02-073 等）。ApplyEffect はマーカーのみ。戦闘時に再評価する。
     /// </summary>
-    GrantFirstStrikeToBattlingEnemyDuringOpponentTurn
+    GrantFirstStrikeToBattlingEnemyDuringOpponentTurn,
+    /// <summary>
+    /// このユニットがレストの間、味方のシールドカードは相手ユニットからのバトルダメージを受けない
+    /// （GD03-070 フリーダムガンダム）。配備ベース／EXベースは対象外。ApplyEffect はマーカーのみ。
+    /// </summary>
+    AllyShieldsImmunityFromEnemyUnitBattleDamageWhileRested,
+    /// <summary>
+    /// 【常時】自分のユニットの効果で自分のベースをレストにするとき、かわりにこのユニットをレストにしてもよい
+    /// （GD03-079 Gディフェンサー）。ApplyEffect はマーカーのみ。Rest 解決時に割り込む。
+    /// </summary>
+    ReplaceFriendlyBaseRestWithSelf,
+    /// <summary>
+    /// 【常時】このユニットは、targetFeatures のいずれかを持つ自分のユニットが配備されたターン中しかアタックできない
+    /// （GD03-081 AEUイナクト（デモカラー）：〔超大国群〕／〔国連〕）。ApplyEffect はマーカーのみ。
+    /// </summary>
+    CanOnlyAttackIfOwnerDeployedTargetFeatureUnitThisTurn,
+    /// <summary>
+    /// 対象ユニットにこのターン中《ブロッカー》を付与する（GD03-118 能力の覚醒等）。
+    /// duration=UntilEndOfTurn。ランタイムは <see cref="CardController.GrantBlockerUntilEndOfTurn"/>。
+    /// </summary>
+    GrantBlockerUntilEndOfTurn
 }
 
 /// <summary><see cref="EffectType.ChooseOne"/> の選択肢1本。</summary>
@@ -645,7 +689,8 @@ public static class EffectTypeExtensions
             || type == EffectType.RecoverHp
             || type == EffectType.CannotBeChosenAsAttackTarget
             || type == EffectType.PreventNextStartPhaseActive
-            || type == EffectType.RedirectIncomingBattleDamage;
+            || type == EffectType.RedirectIncomingBattleDamage
+            || type == EffectType.GrantBlockerUntilEndOfTurn;
     }
 
     /// <summary>手札から対象を選ぶ UI が必要なタイプ。</summary>
@@ -947,8 +992,8 @@ public enum EffectActivationCheckKind
     /// </summary>
     TrashHasColor,
     /// <summary>
-    /// オーナーの配備ベースが場にあり、HP が 1 以上。
-    /// compareOp が Equal のとき compareValue を CardColor として色を限定する（白ベースなら White=5）。
+    /// オーナーのシールドエリアにベースがある（配備ベースカード、または EX ベース）。
+    /// compareOp が Equal のとき compareValue を CardColor として配備ベースカードの色を限定する（白ベースなら White=5。EX は色なしのため対象外）。
     /// </summary>
     OwnerHasDeployedBase,
     /// <summary>発動元ユニットが今回トラッシュから配備された。</summary>
@@ -1133,7 +1178,24 @@ public enum EffectActivationCheckKind
     /// 相手のシールドエリアに配備ベースカードがない。EXベースは対象外。
     /// GD03-093 キャリス・ノーティラス「相手のベースがいない間、AP+1」。
     /// </summary>
-    OpponentHasNoBase
+    OpponentHasNoBase,
+    /// <summary>
+    /// 相手の EX リソース枚数を compareOp + compareValue と比較。
+    /// 例: EX が 1 以上 → GreaterOrEqual + compareValue 1（GD07-058 ガーベラ・テトラ等）。
+    /// </summary>
+    OpponentExResource,
+    /// <summary>
+    /// このターン中、発動元ユニットにパイロットがセットされた。
+    /// GD03-069「パイロットがセットされたターンの終了時」用。搭乗ホストを参照する。
+    /// </summary>
+    SourcePilotMountedThisTurn,
+    /// <summary>
+    /// このターン中、指定 Feature のいずれかを持つ味方ユニットが、
+    /// バトルダメージで相手ユニットを破壊している。
+    /// GD03-120「〔超大国群〕／〔国連〕の味方ユニットがバトルダメージで相手ユニットを破壊しているなら」。
+    /// featureIds は OR。boardSide は参照しない。
+    /// </summary>
+    OwnerAllyFeatureUnitDestroyedEnemyByBattleDamageThisTurn
 }
 
 public enum EffectTurnCheckKind
@@ -1222,7 +1284,18 @@ public enum EffectValueCountKind
     /// <summary>指定ゾーン（主に OwnerHand）のカード枚数。GGumega の「手札の枚数だけ AP を上げる」用。</summary>
     HandCards,
     /// <summary>白かつ《ブロッカー》の生存ユニット体数（GD06-118 Infinite Variations）。</summary>
-    AliveWhiteBlockerUnits
+    AliveWhiteBlockerUnits,
+    /// <summary>
+    /// 指定トラッシュ（valueCountBoardSide、未指定はオーナー）の
+    /// パイロット／コマンドのうち、valueCountFeature を持ちカード名が異なる枚数。
+    /// バーナード・ワイズマン等。
+    /// </summary>
+    DistinctTrashPilotOrCommandNamesWithFeature,
+    /// <summary>
+    /// 指定トラッシュのユニットカード（Unit / UnitToken）のうち、valueCountFeature を持つ枚数。
+    /// GD03-071 Ζガンダム（バイオセンサー起動時）等。
+    /// </summary>
+    TrashUnitCardsWithFeature
 }
 
 [Serializable]
@@ -1341,6 +1414,19 @@ public static class CardNameContainsMatcher
                 || unitName.IndexOf("ドートレス", System.StringComparison.Ordinal) >= 0;
         }
 
+        if (IsAdBalloonNeedle(needle))
+        {
+            return unitName.IndexOf("Ad Balloon", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || unitName.IndexOf("AdBalloon", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || unitName.IndexOf("アドバルーン", System.StringComparison.Ordinal) >= 0;
+        }
+
+        if (IsAwakenedPotentialNeedle(needle))
+        {
+            return unitName.IndexOf("Awakened Potential", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || unitName.IndexOf("能力の覚醒", System.StringComparison.Ordinal) >= 0;
+        }
+
         return false;
     }
 
@@ -1392,6 +1478,19 @@ public static class CardNameContainsMatcher
     {
         return needle.IndexOf("Daughtress", System.StringComparison.OrdinalIgnoreCase) >= 0
             || needle.IndexOf("ドートレス", System.StringComparison.Ordinal) >= 0;
+    }
+
+    private static bool IsAdBalloonNeedle(string needle)
+    {
+        return needle.IndexOf("Ad Balloon", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || needle.IndexOf("AdBalloon", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || needle.IndexOf("アドバルーン", System.StringComparison.Ordinal) >= 0;
+    }
+
+    private static bool IsAwakenedPotentialNeedle(string needle)
+    {
+        return needle.IndexOf("Awakened Potential", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || needle.IndexOf("能力の覚醒", System.StringComparison.Ordinal) >= 0;
     }
 
     private static bool IsShinAsukaNeedle(string needle)
@@ -1533,6 +1632,9 @@ public class EffectData
 
     [Tooltip("複数 Feature のいずれか（OR）。JSON 用 ID 配列。targetFeatureId とも併用可。")]
     public int[] targetFeatureIds;
+
+    [Tooltip("true のとき GetTargetFeatures をすべて持つカードのみ対象（AND）。未指定は従来どおり OR。")]
+    public bool requireAllTargetFeatures;
 
     [Tooltip("Bounce / Rest 等：対象ユニットをこのステータス（実効値）で絞り込む。Unset=条件なし。")]
     public EffectTargetUnitFilterStat targetUnitFilterStat = EffectTargetUnitFilterStat.Unset;
@@ -1687,6 +1789,11 @@ public class EffectData
     [Tooltip("SelectMultipleUnits 等: 最大選択体数（0 なら上限なし）。")]
     public int selectMaxCount;
 
+    [Tooltip(
+        "0 より大きいとき、オーナーが valueCountFeature / valueCountFeatureId のリンクユニットを持つと "
+        + "selectMaxCount の代わりにこの値を最大選択数にする（GD03-104 レコアの気配「かわりに1～2」等）。")]
+    public int selectMaxCountIfOwnerHasLinkedFeature;
+
     [Tooltip("true のとき選択上限を valueCountKind の盤面カウントにする（AP 量は value のまま）。")]
     public bool scaleSelectMaxByBoardCount;
 
@@ -1712,6 +1819,12 @@ public class EffectData
         + "trashRelaxFilterMinCopies 枚以上あると、対象ユニットのステータス絞り込み（Lv 等）を無効化する。"
         + "発動中のこのカードはトラッシュ前のため件数に含まれない。")]
     public bool relaxTargetUnitStatFilterWhenTrashHasCommands;
+
+    [Tooltip(
+        "true のとき、オーナー墓地の枚数が trashRelaxFilterMinCopies 以上なら "
+        + "targetUnitStatCompareValue の代わりに relaxedTargetUnitStatCompareValue で比較する。"
+        + "絞り込み自体は外さない（GD03-114：通常 Lv.2 以下、トラッシュ10枚以上なら Lv.4 以下）。")]
+    public bool relaxTargetUnitStatCompareWhenOwnerTrashCount;
 
     [Tooltip(
         "true のとき、オーナー墓地に trashRelaxFeature / trashRelaxFeatureId を持つカードが "
@@ -1760,6 +1873,20 @@ public class EffectData
     [Tooltip("true のときパイロットがセットされているユニットのみ対象（セット中パイロット破壊など）。")]
     public bool requireTargetHasPilot;
 
+    [Tooltip(
+        "true のとき、搭乗パイロットが targetFeature を持つユニットのみ対象。"
+        + "ユニット本体の Feature は見ない（GD03-115：〔Xラウンダー〕パイロットがセットされている味方）。")]
+    public bool requireTargetMountedPilotHasTargetFeature;
+
+    [Tooltip(
+        "0 より大きいとき、オーナー TotalLevel がこの値以上なら "
+        + "BattleDamageImmunity 等の value の代わりに alternateValueIfOwnerTotalLevelAtLeast を使う。"
+        + "解決時にスナップショットする（GD03-115：Lv.7以上なら AP5 以下）。")]
+    public int ownerTotalLevelForAlternateValue;
+
+    [Tooltip("ownerTotalLevelForAlternateValue 達成時の代替 value。")]
+    public int alternateValueIfOwnerTotalLevelAtLeast;
+
     [Tooltip("true のときダメージを受けている（現在 HP < 最大 HP）ユニットのみ対象。")]
     public bool requireTargetDamaged;
 
@@ -1800,6 +1927,16 @@ public class EffectData
         "true のとき、《ブロッカー》を持つ味方ユニットと現在バトル中の相手ユニットのみ対象"
         + "（GD02-118 等）。")]
     public bool requireTargetBattlingFriendlyBlocker;
+
+    [Tooltip(
+        "true のとき、現在相手ユニットとバトル中のユニットのみ対象"
+        + "（GD03-102 特権階級等。シールド／ベース攻撃は含まない）。")]
+    public bool requireTargetBattlingEnemyUnit;
+
+    [Tooltip(
+        "true のとき、効果源ユニット自身と現在バトル中の相手ユニットのみ対象"
+        + "（GD03-073 グレイズ・アイン等。シールド／ベース攻撃は含まない）。")]
+    public bool requireTargetBattlingSourceUnit;
 
     [Tooltip(
         "true のとき OnAttack の攻撃対象限定効果を戦闘前ではなく、"
@@ -1970,7 +2107,13 @@ public static class EffectDataExtensions
             return true;
         }
 
-        return card != null && card.HasAnyFeature(effect.GetTargetFeatures());
+        IReadOnlyList<CardFeatureData> required = effect.GetTargetFeatures();
+        if (effect.requireAllTargetFeatures)
+        {
+            return card != null && card.HasAllFeatures(required);
+        }
+
+        return card != null && card.HasAnyFeature(required);
     }
     public static bool MatchesTargetCardTypeFilter(this EffectData effect, CardData card)
     {
@@ -2003,6 +2146,15 @@ public static class EffectDataExtensions
     {
         return effect != null
             && effect.type == EffectType.Rest
+            && effect.filterByTargetCardType
+            && effect.targetCardType == Type.Base;
+    }
+
+    /// <summary>レストの味方配備ベース1枚を ACTIVE にする効果（GD03-119 等）。</summary>
+    public static bool IsActivateFriendlyDeployedBaseTarget(this EffectData effect)
+    {
+        return effect != null
+            && effect.type == EffectType.Activate
             && effect.filterByTargetCardType
             && effect.targetCardType == Type.Base;
     }
@@ -2174,7 +2326,13 @@ public static class EffectDataExtensions
             return false;
         }
 
-        return card.HasAnyFeature(effect.GetTargetFeatures());
+        IReadOnlyList<CardFeatureData> required = effect.GetTargetFeatures();
+        if (effect.requireAllTargetFeatures)
+        {
+            return card.HasAllFeatures(required);
+        }
+
+        return card.HasAnyFeature(required);
     }
 
     public static EffectTargetUnitFilterStat GetTargetUnitFilterStat(this EffectData effect)
@@ -2208,18 +2366,23 @@ public static class EffectDataExtensions
             && (effect.HasTargetFeatureFilter()
                 || effect.HasTargetUnitStatFilter()
                 || effect.compareTargetStatToSource
+                || effect.compareTargetStatToMountHostUnit
                 || effect.compareTargetStatToPriorChainPicked
                 || !string.IsNullOrWhiteSpace(effect.targetCardNameContains)
                 || !string.IsNullOrWhiteSpace(effect.targetCardNameExcludes)
                 || effect.requireTargetLacksBreach
                 || effect.requireTargetHasNoPilot
                 || effect.requireTargetHasPilot
+                || effect.requireTargetMountedPilotHasTargetFeature
                 || effect.requireTargetDamaged
                 || effect.requireTargetIsLinked
                 || effect.requireTargetIsNotLinked
                 || effect.requireTargetIsRest
+                || effect.requireTargetIsNotRest
                 || effect.requireTargetHasHighMobility
-                || effect.requireTargetLacksHighMobility);
+                || effect.requireTargetLacksHighMobility
+                || effect.requireTargetBattlingFriendlyBlocker
+                || effect.requireTargetBattlingSourceUnit);
     }
 
     /// <summary>
@@ -2429,6 +2592,36 @@ public static class EffectDataExtensions
         return false;
     }
 
+    /// <summary>
+    /// オーナー墓地枚数が閾値以上なら、対象ステータス比較値を緩和後の値にするか。
+    /// </summary>
+    public static bool ShouldUseRelaxedTargetUnitStatCompareForOwnerTrashCount(
+        this EffectData effect,
+        CardController sourceCard,
+        IReadOnlyList<int> ownerTrashCardIds)
+    {
+        if (effect == null || !effect.relaxTargetUnitStatCompareWhenOwnerTrashCount)
+        {
+            return false;
+        }
+
+        int need = effect.trashRelaxFilterMinCopies > 0
+            ? effect.trashRelaxFilterMinCopies
+            : 10;
+        int trashCount = ownerTrashCardIds != null ? ownerTrashCardIds.Count : 0;
+        // コマンド解決中はまだ墓地に置かれていないことがあるので、発動中のコマンド自身を1枚として数える
+        if (sourceCard != null
+            && sourceCard.Data != null
+            && sourceCard.Data.IsCommand()
+            && sourceCard.gameObject != null
+            && sourceCard.gameObject.activeInHierarchy)
+        {
+            trashCount++;
+        }
+
+        return trashCount >= need;
+    }
+
     private static bool IsBlazingMobileSuitRiderDebuff(CardController sourceCard, EffectData effect)
     {
         if (sourceCard?.Data == null || effect == null || effect.type != EffectType.Debuff)
@@ -2463,10 +2656,23 @@ public static class EffectDataExtensions
             return false;
         }
 
-        if (effect.AllowsFriendlyDeployedBaseAsBattleTarget()
+        if ((effect.AllowsFriendlyDeployedBaseAsBattleTarget()
+                || effect.IsRestFriendlyDeployedBaseTarget()
+                || effect.IsActivateFriendlyDeployedBaseTarget())
             && unit.Data.type == Type.Base)
         {
             if (unit.CurrentHp <= 0)
+            {
+                return false;
+            }
+
+            if (effect.requireTargetIsRest && !unit.IsRestState)
+            {
+                return false;
+            }
+
+            if ((effect.requireTargetIsNotRest || (effect.type == EffectType.Rest && !effect.allowAlreadyRestedTargets))
+                && unit.IsRestState)
             {
                 return false;
             }
@@ -2484,7 +2690,9 @@ public static class EffectDataExtensions
             return false;
         }
 
-        if (effect.HasTargetFeatureFilter() && !unit.HasAnyFeature(effect.GetTargetFeatures()))
+        if (effect.HasTargetFeatureFilter()
+            && !effect.requireTargetMountedPilotHasTargetFeature
+            && !unit.HasAnyFeature(effect.GetTargetFeatures()))
         {
             return false;
         }
@@ -2517,6 +2725,21 @@ public static class EffectDataExtensions
             || !unit.MountedPilot.Data.IsPilot()))
         {
             return false;
+        }
+
+        if (effect.requireTargetMountedPilotHasTargetFeature)
+        {
+            CardController mountedPilot = unit.MountedPilot;
+            if (mountedPilot == null || mountedPilot.Data == null || !mountedPilot.Data.IsPilot())
+            {
+                return false;
+            }
+
+            if (effect.HasTargetFeatureFilter()
+                && !mountedPilot.HasAnyFeature(effect.GetTargetFeatures()))
+            {
+                return false;
+            }
         }
 
         // AttackActiveEnemy の味方付与では、ダメージ中は「攻撃できる敵」の条件。付与先には使わない。
@@ -2577,6 +2800,13 @@ public static class EffectDataExtensions
 
             int compareValue = effect.targetUnitStatCompareValue;
             if (effect.relaxTargetUnitStatFilterWhenOwnerHasLinkedUnit && ownerHasLinkedUnit)
+            {
+                compareValue = effect.relaxedTargetUnitStatCompareValue > 0
+                    ? effect.relaxedTargetUnitStatCompareValue
+                    : compareValue;
+            }
+
+            if (effect.ShouldUseRelaxedTargetUnitStatCompareForOwnerTrashCount(sourceCard, ownerTrashCardIds))
             {
                 compareValue = effect.relaxedTargetUnitStatCompareValue > 0
                     ? effect.relaxedTargetUnitStatCompareValue
@@ -2711,6 +2941,16 @@ public static class EffectDataExtensions
             sb.Append(GameLocale.T("パイロットセット中", "paired pilot"));
         }
 
+        if (effect.requireTargetMountedPilotHasTargetFeature)
+        {
+            if (sb.Length > 0)
+            {
+                sb.Append(' ');
+            }
+
+            sb.Append(GameLocale.T("指定特徴のパイロットセット中", "paired pilot with trait"));
+        }
+
         if (effect.requireTargetLacksBreach)
         {
             if (sb.Length > 0)
@@ -2741,6 +2981,36 @@ public static class EffectDataExtensions
             sb.Append(GameLocale.T("リンク中", "Linked"));
         }
 
+        if (effect.requireTargetBattlingEnemyUnit)
+        {
+            if (sb.Length > 0)
+            {
+                sb.Append(' ');
+            }
+
+            sb.Append(GameLocale.T("相手ユニットとバトル中", "battling an enemy Unit"));
+        }
+
+        if (effect.requireTargetBattlingFriendlyBlocker)
+        {
+            if (sb.Length > 0)
+            {
+                sb.Append(' ');
+            }
+
+            sb.Append(GameLocale.T("味方ブロッカーとバトル中", "battling a friendly Blocker"));
+        }
+
+        if (effect.requireTargetBattlingSourceUnit)
+        {
+            if (sb.Length > 0)
+            {
+                sb.Append(' ');
+            }
+
+            sb.Append(GameLocale.T("このユニットとバトル中", "battling this Unit"));
+        }
+
         if (effect.requireTargetIsNotLinked)
         {
             if (sb.Length > 0)
@@ -2759,6 +3029,16 @@ public static class EffectDataExtensions
             }
 
             sb.Append(GameLocale.T("REST", "REST"));
+        }
+
+        if (effect.requireTargetIsNotRest)
+        {
+            if (sb.Length > 0)
+            {
+                sb.Append(' ');
+            }
+
+            sb.Append(GameLocale.T("ACTIVE", "ACTIVE"));
         }
 
         if (effect.requireTargetHasHighMobility)
@@ -3068,9 +3348,30 @@ public static class EffectDataExtensions
             return true;
         }
 
+        // ホタルビ等: Rest の「自身」は配備ベースでも可（ユニット限定フィルタを通さない）。
+        if (effect.type == EffectType.Rest
+            && effect.target == TargetType.Self
+            && unit.Data.type == Type.Base
+            && unit.CurrentHp > 0)
+        {
+            if (effect.requireTargetIsRest && !unit.IsRestState)
+            {
+                return false;
+            }
+
+            if ((effect.requireTargetIsNotRest || !effect.allowAlreadyRestedTargets) && unit.IsRestState)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
         // GD02-069 等: アクティブの味方配備ベースを REST する。
         // GD02-120 等: 味方ユニット／ベースの回復。
-        if ((effect.IsRestFriendlyDeployedBaseTarget() || effect.AllowsFriendlyDeployedBaseAsBattleTarget())
+        if ((effect.IsRestFriendlyDeployedBaseTarget()
+                || effect.IsActivateFriendlyDeployedBaseTarget()
+                || effect.AllowsFriendlyDeployedBaseAsBattleTarget())
             && unit.Data.type == Type.Base
             && unit.CurrentHp > 0)
         {
@@ -3153,6 +3454,21 @@ public static class EffectDataExtensions
             || !unit.MountedPilot.Data.IsPilot()))
         {
             return false;
+        }
+
+        if (effect.requireTargetMountedPilotHasTargetFeature)
+        {
+            CardController mountedPilot = unit.MountedPilot;
+            if (mountedPilot == null || mountedPilot.Data == null || !mountedPilot.Data.IsPilot())
+            {
+                return false;
+            }
+
+            if (effect.HasTargetFeatureFilter()
+                && !mountedPilot.HasAnyFeature(effect.GetTargetFeatures()))
+            {
+                return false;
+            }
         }
 
         if (effect.requireTargetHasHighMobility && !unit.HasHighMobilityAbility())
@@ -3608,6 +3924,36 @@ public static class TimedEffectDataExtensions
         return false;
     }
 
+    /// <summary>
+    /// トラッシュのカード名が異なる〔特徴〕パイロット／コマンド数 × value の Self Buff。
+    /// 条件なしでも RefreshConditionalFieldSelfStatPassives で維持する。
+    /// </summary>
+    public static bool HasDistinctTrashPilotOrCommandNameValueScale(this TimedEffectData timed)
+    {
+        if (timed == null || !timed.ContainsOnlySelfStatBuffDebuffEffects())
+        {
+            return false;
+        }
+
+        IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null)
+            {
+                continue;
+            }
+
+            if (effect.valueMode == EffectValueMode.MultiplyByBoardCount
+                && effect.valueCountKind == EffectValueCountKind.DistinctTrashPilotOrCommandNamesWithFeature)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static bool HasTrashHasFeatureActivationRequirement(this TimedEffectData timed)
     {
         return timed.HasTrashZoneActivationRequirement();
@@ -3678,6 +4024,29 @@ public static class TimedEffectDataExtensions
         {
             EffectActivationCondition c = timed.activationConditions[i];
             if (c != null && c.checkKind == EffectActivationCheckKind.OwnerHasDeployedBase)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 発動元以外の指定 Feature ユニットがいる間（GD03-013 ハイザック等）。
+    /// 盤面の増減のたびに RefreshConditionalFieldSelfStatPassives で張り直す。
+    /// </summary>
+    public static bool HasOwnerHasOtherUnitWithFeatureActivationRequirement(this TimedEffectData timed)
+    {
+        if (timed?.activationConditions == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < timed.activationConditions.Count; i++)
+        {
+            EffectActivationCondition c = timed.activationConditions[i];
+            if (c != null && c.checkKind == EffectActivationCheckKind.OwnerHasOtherUnitWithFeature)
             {
                 return true;
             }
@@ -3808,7 +4177,8 @@ public static class TimedEffectDataExtensions
         }
 
         // 手札枚数連動 Self AP（GGumega 等）は RefreshConditionalFieldSelfStatPassives で維持する
-        if (timed.HasOwnerHandCountSelfStatValueScale())
+        if (timed.HasOwnerHandCountSelfStatValueScale()
+            || timed.HasDistinctTrashPilotOrCommandNameValueScale())
         {
             return false;
         }
@@ -3822,18 +4192,79 @@ public static class TimedEffectDataExtensions
                 || timed.HasTrashZoneActivationRequirement()
                 || timed.HasUnitStatOnFieldActivationRequirement()
                 || timed.HasCompareFieldUnitTokenCountActivationRequirement()
+                || timed.HasOwnerHasOtherUnitWithFeatureActivationRequirement()
                 || timed.HasOwnerHasDeployedBaseActivationRequirement()
                 || timed.HasOpponentHasNoBaseActivationRequirement()))
         {
             return false;
         }
 
-        if (timed.IsPrintedKeywordMarkerBlock())
+        if (timed.IsPrintedKeywordMarkerBlock()
+            || timed.IsReplaceFriendlyBaseRestWithSelfMarkerBlock()
+            || timed.IsAttackRequiresOwnerFeatureDeployThisTurnMarkerBlock())
         {
             return false;
         }
 
         return true;
+    }
+
+    /// <summary>GD03-079 等。Rest 解決時に割り込む常時置換。配備時ワンショットにはしない。</summary>
+    public static bool IsReplaceFriendlyBaseRestWithSelfMarkerBlock(this TimedEffectData timed)
+    {
+        if (timed == null || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+        bool any = false;
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null)
+            {
+                continue;
+            }
+
+            if (effect.type != EffectType.ReplaceFriendlyBaseRestWithSelf)
+            {
+                return false;
+            }
+
+            any = true;
+        }
+
+        return any;
+    }
+
+    /// <summary>GD03-081 等。アタック可否は配備記録で判定。配備時ワンショットにはしない。</summary>
+    public static bool IsAttackRequiresOwnerFeatureDeployThisTurnMarkerBlock(this TimedEffectData timed)
+    {
+        if (timed == null || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+        bool any = false;
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null)
+            {
+                continue;
+            }
+
+            if (effect.type != EffectType.CanOnlyAttackIfOwnerDeployedTargetFeatureUnitThisTurn)
+            {
+                return false;
+            }
+
+            any = true;
+        }
+
+        return any;
     }
 
     /// <summary>印刷キーワード（突破／高機動／先制）の常時マーカー。配備時ワンショットにはしない。</summary>
@@ -4207,6 +4638,22 @@ public static class TimedEffectDataExtensions
         return !timed.IsHandConditionalPassiveBlock();
     }
 
+    /// <summary>
+    /// 自分のターン中、〔鉄華団〕／〔テイワズ〕の味方ユニットが効果ダメージを受けたとき
+    /// （OnAllyUnitTookEffectDamage）。
+    /// </summary>
+    public static bool IsOnAllyUnitTookEffectDamageResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnAllyUnitTookEffectDamage
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
     /// <summary>味方ユニットがリンクしたとき（OnAllyUnitLinked）に解決するブロック。</summary>
     public static bool IsOnAllyUnitLinkedResolutionBlock(this TimedEffectData timed)
     {
@@ -4238,6 +4685,50 @@ public static class TimedEffectDataExtensions
     {
         if (timed == null
             || timed.timing != EffectTiming.OnEffectDamageTakenFromOpponent
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
+    /// <summary>
+    /// 自分のターン中、このユニットが効果ダメージを受けたとき（OnThisUnitTookEffectDamage）。
+    /// </summary>
+    public static bool IsOnThisUnitTookEffectDamageResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnThisUnitTookEffectDamage
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
+    /// <summary>レストのこのユニットが効果でアクティブになったとき（OnThisUnitActivatedByEffect）。</summary>
+    public static bool IsOnThisUnitActivatedByEffectResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnThisUnitActivatedByEffect
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
+    /// <summary>
+    /// 自分のユニットが相手ユニットへバトルダメージを与えたとき
+    /// （OnAllyDealtBattleDamageToEnemyUnit）。
+    /// </summary>
+    public static bool IsOnAllyDealtBattleDamageToEnemyUnitResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnAllyDealtBattleDamageToEnemyUnit
             || !timed.HasResolvedEffects())
         {
             return false;

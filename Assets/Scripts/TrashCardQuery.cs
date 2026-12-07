@@ -201,6 +201,34 @@ public static class TrashCardQuery
         return CountByColor(trashCardIds, color) >= need;
     }
 
+    /// <summary>
+    /// ユニットカード（Unit / UnitToken）のうち、指定 Feature（OR）のいずれかを持つ枚数。
+    /// </summary>
+    public static int CountUnitCardsWithAnyFeature(
+        IReadOnlyList<int> trashCardIds,
+        IReadOnlyList<CardFeatureData> features)
+    {
+        if (trashCardIds == null || trashCardIds.Count == 0
+            || features == null || features.Count == 0)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        for (int i = 0; i < trashCardIds.Count; i++)
+        {
+            CardData data = ResolveCardData(trashCardIds[i]);
+            if (data == null || !data.IsUnitLike() || !data.HasAnyFeature(features))
+            {
+                continue;
+            }
+
+            count++;
+        }
+
+        return count;
+    }
+
     /// <summary>指定 Feature（OR）のいずれかを持つカード枚数。</summary>
     public static int CountByAnyFeature(IReadOnlyList<int> trashCardIds, IReadOnlyList<CardFeatureData> features)
     {
@@ -221,6 +249,45 @@ public static class TrashCardQuery
         }
 
         return count;
+    }
+
+    /// <summary>
+    /// パイロット／コマンドのうち、指定 Feature を持ちカード名が異なる枚数。
+    /// CommandPilot は1枚として数え、同名の重複は1とする。
+    /// </summary>
+    public static int CountDistinctPilotOrCommandNamesWithFeature(
+        IReadOnlyList<int> trashCardIds,
+        IReadOnlyList<CardFeatureData> features)
+    {
+        if (trashCardIds == null || trashCardIds.Count == 0
+            || features == null || features.Count == 0)
+        {
+            return 0;
+        }
+
+        var names = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < trashCardIds.Count; i++)
+        {
+            CardData data = ResolveCardData(trashCardIds[i]);
+            if (data == null || string.IsNullOrWhiteSpace(data.cardName))
+            {
+                continue;
+            }
+
+            if (!data.IsPilot() && !data.IsCommand())
+            {
+                continue;
+            }
+
+            if (!data.HasAnyFeature(features))
+            {
+                continue;
+            }
+
+            names.Add(data.cardName.Trim());
+        }
+
+        return names.Count;
     }
 
     /// <summary>指定 Feature（OR）を持つカードが minimumCount 枚以上あるか。</summary>

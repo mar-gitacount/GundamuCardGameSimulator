@@ -91,7 +91,7 @@ MonoBehaviour:
       revealDiscardedToOpponent: 0
       forbidSkipHandDiscard: 0
       revealDrawnToPlayer: 0
-      filterTargetIsBlocker: 0
+      filterTargetIsBlocker: 1
       selectMinCount: 0
       selectMaxCount: 0
       observedUnitTriggerKind: -1

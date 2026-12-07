@@ -110,7 +110,7 @@ public partial class BattleGameMain
             opponentTrashCardIds: enemyCardGameRule.GetTrashCardIds(),
             priorChainDealtDamage: GetEffectChainDealtDamage(),
             ownerActivatedSpecialMoveCommandThisTurn: HasOwnerActivatedSpecialMoveCommandThisTurn(ownerType),
-            ownerHasDeployedBase: HasActiveDeployedBaseForRuleSide(ToRuleSide(ownerType)),
+            ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType));
     }
 
@@ -209,12 +209,15 @@ public partial class BattleGameMain
 
         if (EffectRequiresManualUnitSelection(effect))
         {
+            Action continueChain = () => RunUnitRepairedEffectChain(
+                sourceCard, ownerType, effects, effectIndex + 1, onComplete);
             TryExecuteManualUnitSelectionEffect(
                 sourceCard,
                 ownerType,
                 effect,
                 sourceCard,
-                () => RunUnitRepairedEffectChain(sourceCard, ownerType, effects, effectIndex + 1, onComplete));
+                continueChain,
+                continueChain);
             return;
         }
 

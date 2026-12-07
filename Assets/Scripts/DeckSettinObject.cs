@@ -51,13 +51,18 @@ public class DeckSettinObject : MonoBehaviour
     /// 旧228だとセルからはみ出し、末尾行がスクロール範囲外になる。
     /// </summary>
     private const float DeckListCellHeight = 240f;
-    private const float DeckListContentBottomExtra = 48f;
+    /// <summary>
+    /// 末尾行がマスクに隠れる余白。バナーやセルのはみ出しを見込んで多めに取る。
+    /// </summary>
+    private const float DeckListContentBottomExtra = 96f;
     private TextMeshProUGUI _deckTotalCountLabel;
     private GameObject _deckTotalCountLabelRoot;
     private TextMeshProUGUI _deckListCreatedCountLabel;
     private GameObject _deckListCreatedCountLabelRoot;
     /// <summary>一覧再読込の世代。古いコルーチンを無効化するために使う。</summary>
     private int _deckListLoadGeneration;
+    /// <summary>一覧を作り直した直後だけ先頭へ戻す。以降はスクロール位置を維持する。</summary>
+    private bool _resetDeckListScrollToTop;
     private static Sprite _deckCardCountBadgeCircleSprite;
     private static Sprite _uiWhiteSprite;
     private Vector2 _lastHomeBoardParentSize;
@@ -231,6 +236,8 @@ public class DeckSettinObject : MonoBehaviour
             child.SetParent(null, false);
             Destroy(child.gameObject);
         }
+
+        _resetDeckListScrollToTop = true;
     }
 
     /// <summary>新規デッキ編集用に、選択中パスとカードを空にする（既存ファイルを上書きしない）。</summary>
@@ -1653,7 +1660,7 @@ public void ShowFileList()
         grid.cellSize = new Vector2(DeckListCellWidth, DeckListCellHeight);
         grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
         grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-        grid.childAlignment = TextAnchor.UpperCenter;
+        grid.childAlignment = TextAnchor.UpperLeft;
         grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         grid.constraintCount = 3;
 
@@ -1702,9 +1709,10 @@ public void ShowFileList()
             return;
         }
 
+        dedicated.enabled = true;
         dedicated.horizontal = false;
         dedicated.vertical = true;
-        dedicated.scrollSensitivity = 40f;
+        dedicated.scrollSensitivity = 80f;
         dedicated.inertia = true;
         dedicated.decelerationRate = 0.135f;
         dedicated.movementType = ScrollRect.MovementType.Clamped;
@@ -1712,6 +1720,15 @@ public void ShowFileList()
         if (dedicated.viewport == null && dedicated.transform.childCount > 0)
         {
             dedicated.viewport = dedicated.transform.GetChild(0) as RectTransform;
+        }
+
+        if (dedicated.viewport != null)
+        {
+            dedicated.viewport.anchorMin = Vector2.zero;
+            dedicated.viewport.anchorMax = Vector2.one;
+            dedicated.viewport.offsetMin = Vector2.zero;
+            dedicated.viewport.offsetMax = Vector2.zero;
+            dedicated.viewport.pivot = new Vector2(0.5f, 0.5f);
         }
 
         if (listRt.parent != dedicated.viewport)
@@ -1737,27 +1754,65 @@ public void ShowFileList()
         }
 
         LayoutElement listLayout = DeckListPanel.GetComponent<LayoutElement>();
-        if (listLayout != null)
+        if (listLayout == null)
         {
-            listLayout.ignoreLayout = true;
+            listLayout = DeckListPanel.AddComponent<LayoutElement>();
         }
 
-        // 外側の ScrollRect（ボタン込み）はスクロールさせない
+        listLayout.ignoreLayout = true;
+
+        DisableOuterDeckFilterScrolls(dedicated);
+        PinDedicatedScrollHeightToVisibleArea(dedicated);
+    }
+
+    /// <summary>
+    /// 外側 ScrollRect がドラッグを奪い、9件目以降へ届かないのを防ぐ。
+    /// AutoHideAndExpandViewport のバーも外して Viewport を縮めない。
+    /// </summary>
+    private void DisableOuterDeckFilterScrolls(ScrollRect dedicated)
+    {
+        if (DeckListPanel == null || dedicated == null)
+        {
+            return;
+        }
+
         ScrollRect[] scrolls = DeckListPanel.GetComponentsInParent<ScrollRect>(true);
         for (int i = 0; i < scrolls.Length; i++)
         {
-            if (scrolls[i] == null || scrolls[i] == dedicated)
+            ScrollRect outer = scrolls[i];
+            if (outer == null || outer == dedicated)
             {
                 continue;
             }
 
-            scrolls[i].horizontal = false;
-            scrolls[i].vertical = false;
-            scrolls[i].enabled = true;
-
-            if (scrolls[i].content != null)
+            outer.StopMovement();
+            outer.horizontal = false;
+            outer.vertical = false;
+            if (outer.verticalScrollbar != null)
             {
-                ConfigureOuterDeckFilterContent(scrolls[i].content, dedicated);
+                if (outer.verticalScrollbar.gameObject != null)
+                {
+                    outer.verticalScrollbar.gameObject.SetActive(false);
+                }
+
+                outer.verticalScrollbar = null;
+            }
+
+            if (outer.horizontalScrollbar != null)
+            {
+                if (outer.horizontalScrollbar.gameObject != null)
+                {
+                    outer.horizontalScrollbar.gameObject.SetActive(false);
+                }
+
+                outer.horizontalScrollbar = null;
+            }
+
+            outer.enabled = false;
+
+            if (outer.content != null)
+            {
+                ConfigureOuterDeckFilterContent(outer.content, dedicated);
             }
         }
     }
@@ -1830,8 +1885,8 @@ public void ShowFileList()
 
         LayoutElement scrollLayout = scrollRoot.GetComponent<LayoutElement>();
         scrollLayout.minHeight = 200f;
-        scrollLayout.preferredHeight = -1f;
-        scrollLayout.flexibleHeight = 1f;
+        scrollLayout.preferredHeight = HomeBoardDesignHeight - 80f;
+        scrollLayout.flexibleHeight = 0f;
         scrollLayout.flexibleWidth = 1f;
 
         GameObject viewport = new GameObject(
@@ -1847,7 +1902,7 @@ public void ShowFileList()
         viewportRt.anchorMax = Vector2.one;
         viewportRt.offsetMin = Vector2.zero;
         viewportRt.offsetMax = Vector2.zero;
-        viewportRt.pivot = new Vector2(0.5f, 1f);
+        viewportRt.pivot = new Vector2(0.5f, 0.5f);
 
         Image viewportImage = viewport.GetComponent<Image>();
         viewportImage.color = new Color(1f, 1f, 1f, 0.001f);
@@ -1963,9 +2018,16 @@ public void ShowFileList()
 
             if (dedicatedRt != null && child == dedicatedRt)
             {
-                element.minHeight = 200f;
-                element.preferredHeight = -1f;
-                element.flexibleHeight = 1f;
+                float parentH = content.rect.height;
+                if (parentH < 1f)
+                {
+                    parentH = HomeBoardDesignHeight;
+                }
+
+                float visible = Mathf.Max(200f, parentH - 80f);
+                element.minHeight = visible;
+                element.preferredHeight = visible;
+                element.flexibleHeight = 0f;
                 element.ignoreLayout = false;
                 continue;
             }
@@ -2282,15 +2344,60 @@ public void ShowFileList()
         ApplyDeckListContentHeight(itemCount);
         LayoutRebuilder.ForceRebuildLayoutImmediate(listRt);
         Canvas.ForceUpdateCanvases();
-        // 子の実バウンドで再補正（セル想定よりはみ出す場合に必要）。式計算未満には落とさない。
         ApplyDeckListContentHeightFromChildren(itemCount);
+        PinDedicatedScrollHeightToVisibleArea(dedicated);
 
         if (dedicated != null)
         {
-            dedicated.StopMovement();
-            dedicated.verticalNormalizedPosition = 1f;
-            dedicated.velocity = Vector2.zero;
+            dedicated.enabled = true;
+            dedicated.vertical = true;
+            if (_resetDeckListScrollToTop)
+            {
+                dedicated.StopMovement();
+                dedicated.verticalNormalizedPosition = 1f;
+                dedicated.velocity = Vector2.zero;
+                _resetDeckListScrollToTop = false;
+            }
         }
+    }
+
+    /// <summary>
+    /// 専用 ScrollView を「画面に見える残り高さ」に固定する。
+    /// 中身に合わせて伸びると Viewport と Content が同じ高さになり、
+    /// スクロールしても9件目以降が下へ戻る。
+    /// </summary>
+    private void PinDedicatedScrollHeightToVisibleArea(ScrollRect dedicated)
+    {
+        if (dedicated == null)
+        {
+            return;
+        }
+
+        RectTransform scrollRt = dedicated.GetComponent<RectTransform>();
+        if (scrollRt == null)
+        {
+            return;
+        }
+
+        float visible = scrollRt.rect.height;
+        if (visible < 80f)
+        {
+            RectTransform board = GetHomeBoardRect();
+            float boardH = board != null ? board.rect.height : HomeBoardDesignHeight;
+            visible = Mathf.Max(200f, boardH - 80f);
+        }
+
+        LayoutElement layout = dedicated.GetComponent<LayoutElement>();
+        if (layout == null)
+        {
+            layout = dedicated.gameObject.AddComponent<LayoutElement>();
+        }
+
+        layout.minHeight = visible;
+        layout.preferredHeight = visible;
+        layout.flexibleHeight = 0f;
+        layout.ignoreLayout = false;
+        scrollRt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, visible);
     }
 
     /// <summary>件数から Grid Content の必要高さを計算する。</summary>
@@ -2328,6 +2435,13 @@ public void ShowFileList()
             height += rows * cellH + (rows - 1) * spaceY;
         }
 
+        GridLayoutGroup layoutGroup = grid;
+        if (layoutGroup != null)
+        {
+            layoutGroup.CalculateLayoutInputVertical();
+            height = Mathf.Max(height, layoutGroup.preferredHeight);
+        }
+
         return height + DeckListContentBottomExtra;
     }
 
@@ -2363,13 +2477,7 @@ public void ShowFileList()
             return;
         }
 
-        // 親サイズを一時的に十分大きくしてからバウンド計測（狭いと子が潰れて測れない）
-        float provisional = Mathf.Max(formulaHeight, listRt.rect.height, 8000f);
-        SetDeckListContentHeight(listRt, provisional);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(listRt);
-        Canvas.ForceUpdateCanvases();
-
-        float lowest = 0f;
+        float minBottom = 0f;
         for (int i = 0; i < listRt.childCount; i++)
         {
             RectTransform child = listRt.GetChild(i) as RectTransform;
@@ -2378,21 +2486,14 @@ public void ShowFileList()
                 continue;
             }
 
-            // 上ピボット親ローカルで、子の下端（より小さい y）
-            Vector3[] corners = new Vector3[4];
-            child.GetWorldCorners(corners);
-            for (int c = 0; c < 4; c++)
+            float bottom = child.anchoredPosition.y - child.rect.height * child.pivot.y;
+            if (bottom < minBottom)
             {
-                Vector3 local = listRt.InverseTransformPoint(corners[c]);
-                if (local.y < lowest)
-                {
-                    lowest = local.y;
-                }
+                minBottom = bottom;
             }
         }
 
-        // pivot=top なので高さは上端0から最下端までの距離。式計算未満には落とさない。
-        float measured = Mathf.Max(1f, -lowest + DeckListContentBottomExtra);
+        float measured = Mathf.Max(1f, -minBottom + DeckListContentBottomExtra);
         SetDeckListContentHeight(listRt, Mathf.Max(formulaHeight, measured));
         LayoutRebuilder.ForceRebuildLayoutImmediate(listRt);
     }
@@ -2427,7 +2528,10 @@ public void ShowFileList()
         listRt.anchorMax = new Vector2(1f, 1f);
         listRt.pivot = new Vector2(0.5f, 1f);
         listRt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(height, 1f));
-        listRt.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 0f);
+        // 横は親いっぱい（幅0にするとグリッド計測が壊れ、下の行までスクロールできない）
+        Vector2 size = listRt.sizeDelta;
+        size.x = 0f;
+        listRt.sizeDelta = size;
     }
 
     private GameObject CreateDeckListItem(DeckSaveData data, DeckStorageEntry entry)

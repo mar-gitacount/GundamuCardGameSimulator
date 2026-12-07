@@ -3,11 +3,18 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>味方ユニットの攻撃宣言監視（The-O 等の【搭乗中】他 Repair ユニット攻撃時効果）。</summary>
+/// <summary>
+/// 味方ユニットの攻撃宣言監視（The-O 等）。
+/// The-O 等：【セット中】の監視ユニットが場にいるとき、他のリペア持ちが攻撃したら
+/// 攻撃ユニットの Lv 以下の相手を一覧してレストする。
+/// </summary>
 public partial class BattleGameMain
 {
-    /// <summary>OnAllyUnitAttack の Lv 比較参照（攻撃ユニット）。手動選択フィルタ用。</summary>
+    /// <summary>OnAllyUnitAttack の Lv 比較参照（攻撃ユニット）。</summary>
     private CardController _allyUnitAttackStatCompareReference;
+
+    /// <summary>同一攻撃宣言で監視を一度だけ走らせる。</summary>
+    private CardController _allyUnitAttackWatchResolvedAttacker;
 
     /// <summary>
     /// 味方ユニットが攻撃宣言した直後（攻撃者自身の OnAttack 非戦闘効果の後）に呼ぶ。
@@ -17,20 +24,26 @@ public partial class BattleGameMain
         CardController attackingUnit,
         Action onComplete = null)
     {
-        if (ShouldSkipAutomaticEffectsInTestPlay())
-        {
-            onComplete?.Invoke();
-            return;
-        }
-
         if (attackingUnit == null || attackingUnit.Data == null || !attackingUnit.Data.IsUnitLike())
         {
             onComplete?.Invoke();
             return;
         }
 
-        if (attackingUnit.GetTurnEndRepairAmount() <= 0)
+        if (ReferenceEquals(_allyUnitAttackWatchResolvedAttacker, attackingUnit))
         {
+            onComplete?.Invoke();
+            return;
+        }
+
+        _allyUnitAttackWatchResolvedAttacker = attackingUnit;
+
+        if (GetResolvedTurnEndRepairAmount(attackingUnit) <= 0
+            && attackingUnit.GetTurnEndRepairAmount() <= 0)
+        {
+            Debug.Log(
+                $"[AllyUnitAttackWatch] skip — attacker has no Repair "
+                + $"{attackingUnit.Data.cardName}(id:{attackingUnit.Data.id})");
             onComplete?.Invoke();
             return;
         }
@@ -38,13 +51,16 @@ public partial class BattleGameMain
         List<CardController> watchers = CollectOwnerBattleUnitsWithAllyUnitAttackWatch(ownerType, attackingUnit);
         if (watchers.Count == 0)
         {
+            Debug.Log(
+                $"[AllyUnitAttackWatch] no watchers owner:{ownerType} "
+                + $"attacker:{attackingUnit.Data.cardName}");
             onComplete?.Invoke();
             return;
         }
 
         Debug.Log(
             $"[AllyUnitAttackWatch] attacker:{attackingUnit.Data.cardName}(id:{attackingUnit.Data.id}) "
-            + $"watchers:{watchers.Count} owner:{ownerType}");
+            + $"lv:{attackingUnit.CurrentLevel} watchers:{watchers.Count} owner:{ownerType}");
 
         RunAllyUnitAttackWatchUnits(ownerType, attackingUnit, watchers, 0, onComplete);
     }
@@ -62,6 +78,9 @@ public partial class BattleGameMain
             return result;
         }
 
+        AbsorbDeployedFieldUnitsIntoBattleZoneLists();
+        zone = ownerType == PlayerType.Player ? playerBattleZoneCards : enemyBattleZoneCards;
+
         for (int i = 0; i < zone.Count; i++)
         {
             CardController unit = zone[i];
@@ -75,19 +94,94 @@ public partial class BattleGameMain
                 continue;
             }
 
-            if (unit.Data.timedEffects == null)
+            if (CardHasAllyUnitAttackWatch(unit) && WatcherIsPairedForAllyUnitAttack(unit))
+            {
+                result.Add(unit);
+            }
+        }
+
+        return result;
+    }
+
+    private static bool CardHasAllyUnitAttackWatch(CardController card)
+    {
+        if (card?.Data?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int t = 0; t < card.Data.timedEffects.Count; t++)
+        {
+            if (card.Data.timedEffects[t].IsOnAllyUnitAttackResolutionBlock())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>【セット中】条件がある監視は、パイロットが乗っていないと発動しない。</summary>
+    private static bool WatcherIsPairedForAllyUnitAttack(CardController unit)
+    {
+        if (unit?.Data?.timedEffects == null)
+        {
+            return false;
+        }
+
+        bool requiresPair = false;
+        for (int t = 0; t < unit.Data.timedEffects.Count; t++)
+        {
+            TimedEffectData timed = unit.Data.timedEffects[t];
+            if (timed == null || !timed.IsOnAllyUnitAttackResolutionBlock())
             {
                 continue;
             }
 
-            for (int t = 0; t < unit.Data.timedEffects.Count; t++)
+            if (timed.HasMountedPilotActivationRequirement())
             {
-                if (unit.Data.timedEffects[t].IsOnAllyUnitAttackResolutionBlock())
-                {
-                    result.Add(unit);
-                    break;
-                }
+                requiresPair = true;
+                break;
             }
+        }
+
+        if (!requiresPair)
+        {
+            return true;
+        }
+
+        return unit.MountedPilot != null
+            && unit.MountedPilot.Data != null
+            && unit.MountedPilot.Data.IsPilot();
+    }
+
+    /// <summary>攻撃ユニットの実効 Lv 以下の、相手の生存ユニット。</summary>
+    private List<CardController> CollectAllyUnitAttackRestCandidates(
+        PlayerType ownerType,
+        CardController attackingUnit)
+    {
+        List<CardController> result = new List<CardController>();
+        if (attackingUnit == null)
+        {
+            return result;
+        }
+
+        int attackerLevel = attackingUnit.CurrentLevel;
+        List<CardController> enemies = GetAliveEnemyUnits(ownerType);
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            CardController unit = enemies[i];
+            if (unit == null || unit.Data == null || unit.CurrentHp <= 0)
+            {
+                continue;
+            }
+
+            if (unit.CurrentLevel > attackerLevel)
+            {
+                continue;
+            }
+
+            result.Add(unit);
         }
 
         return result;
@@ -111,12 +205,12 @@ public partial class BattleGameMain
             CollectHandControllers(enemyCardGameRule),
             isOwnerTurn: ownerType == currentPlayerType,
             mountHostUnit: attackingUnit,
-            mountedPilot: watcher.MountedPilot,
+            mountedPilot: watcher != null ? watcher.MountedPilot : null,
             observedCards: GetActiveObservedCardsForActivation(),
             ownerTrashCardIds: cardGameRule.GetTrashCardIds(),
             opponentTrashCardIds: enemyCardGameRule.GetTrashCardIds(),
             priorChainDealtDamage: GetEffectChainDealtDamage(),
-            ownerHasDeployedBase: HasActiveDeployedBaseForRuleSide(ToRuleSide(ownerType)),
+            ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             ownerTotalLevel: ownerState.TotalLevel);
     }
 
@@ -140,26 +234,14 @@ public partial class BattleGameMain
             return;
         }
 
-        EffectActivationContext activationContext = BuildAllyUnitAttackActivationContext(
-            ownerType,
-            watcher,
-            attackingUnit);
-
         List<TimedEffectData> blocks = new List<TimedEffectData>();
         for (int t = 0; t < watcher.Data.timedEffects.Count; t++)
         {
             TimedEffectData timed = watcher.Data.timedEffects[t];
-            if (timed == null || !timed.IsOnAllyUnitAttackResolutionBlock())
+            if (timed != null && timed.IsOnAllyUnitAttackResolutionBlock())
             {
-                continue;
+                blocks.Add(timed);
             }
-
-            if (!CanRunTimedBlockAtChainTime(timed, activationContext, "OnAllyUnitAttack"))
-            {
-                continue;
-            }
-
-            blocks.Add(timed);
         }
 
         if (blocks.Count == 0)
@@ -245,27 +327,29 @@ public partial class BattleGameMain
             return;
         }
 
-        EffectActivationContext activationContext = BuildAllyUnitAttackActivationContext(
-            ownerType,
-            sourceCard,
-            attackingUnit);
-        if (!ShouldApplyChainedEffect(effect, activationContext, "OnAllyUnitAttack"))
+        void ContinueChain()
         {
             RunAllyUnitAttackEffectChain(
                 sourceCard, ownerType, attackingUnit, effects, effectIndex + 1, onComplete);
+        }
+
+        List<CardController> candidates = effect.type == EffectType.Rest
+            ? CollectAllyUnitAttackRestCandidates(ownerType, attackingUnit)
+            : ResolveSelectableEffectTargets(sourceCard, ownerType, effect, attackingUnit);
+
+        if (candidates.Count == 0)
+        {
+            Debug.Log(
+                $"[AllyUnitAttackWatch] no candidates "
+                + $"watcher:{sourceCard?.Data?.cardName} attacker:{attackingUnit?.Data?.cardName} "
+                + $"atkLv:{attackingUnit?.CurrentLevel} type:{effect.type}");
+            ContinueChain();
             return;
         }
 
-        if (EffectRequiresManualUnitSelection(effect))
+        if (RequiresInteractiveManualUnitSelectionUi(ownerType)
+            || EffectRequiresManualUnitSelection(effect))
         {
-            List<CardController> candidates = ResolveSelectableEffectTargets(sourceCard, ownerType, effect);
-            if (candidates.Count == 0)
-            {
-                RunAllyUnitAttackEffectChain(
-                    sourceCard, ownerType, attackingUnit, effects, effectIndex + 1, onComplete);
-                return;
-            }
-
             if (RequiresInteractiveManualUnitSelectionUi(ownerType))
             {
                 StartCoroutine(CoRunAllyUnitAttackPlayerManualSelection(
@@ -273,10 +357,8 @@ public partial class BattleGameMain
                     ownerType,
                     effect,
                     candidates,
-                    () => RunAllyUnitAttackEffectChain(
-                        sourceCard, ownerType, attackingUnit, effects, effectIndex + 1, onComplete),
-                    () => RunAllyUnitAttackEffectChain(
-                        sourceCard, ownerType, attackingUnit, effects, effectIndex + 1, onComplete)));
+                    ContinueChain,
+                    ContinueChain));
                 return;
             }
 
@@ -285,16 +367,13 @@ public partial class BattleGameMain
                 ownerType,
                 effect,
                 null,
-                () => RunAllyUnitAttackEffectChain(
-                    sourceCard, ownerType, attackingUnit, effects, effectIndex + 1, onComplete),
-                () => RunAllyUnitAttackEffectChain(
-                    sourceCard, ownerType, attackingUnit, effects, effectIndex + 1, onComplete));
+                ContinueChain,
+                ContinueChain);
             return;
         }
 
-        ApplyEffect(sourceCard, ownerType, effect);
-        RunAllyUnitAttackEffectChain(
-            sourceCard, ownerType, attackingUnit, effects, effectIndex + 1, onComplete);
+        ApplyEffectToSpecificTargets(sourceCard, ownerType, effect, candidates);
+        ContinueChain();
     }
 
     private IEnumerator CoRunAllyUnitAttackPlayerManualSelection(
@@ -305,10 +384,6 @@ public partial class BattleGameMain
         Action onDone,
         Action onSkipped)
     {
-        yield return null;
-        yield return null;
-        yield return null;
-
         bool resolved = false;
         OpenManualUnitTargetSelectionUI(
             sourceCard,
@@ -321,6 +396,9 @@ public partial class BattleGameMain
                 resolved = true;
                 if (picked != null)
                 {
+                    Debug.Log(
+                        $"[AllyUnitAttackWatch] pick:{picked.Data?.cardName} lv:{picked.CurrentLevel} "
+                        + $"rest from {sourceCard?.Data?.cardName}");
                     ApplyEffectToSpecificTargets(
                         sourceCard,
                         ownerType,

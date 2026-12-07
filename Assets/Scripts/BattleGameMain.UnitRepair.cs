@@ -459,7 +459,10 @@ public partial class BattleGameMain
         }
 
         amount += GetWhileMountedPilotRepairAmount(unit);
+        amount += GetWhilePairedRepairAmount(unit);
         amount += GetWhileHostHasAlphacideRepairAmount(unit);
+        amount += GetWhileOtherUnitWithFeatureRepairAmount(unit);
+        amount += GetWhileSelfHpRepairAmount(unit);
 
         return amount;
     }
@@ -467,6 +470,9 @@ public partial class BattleGameMain
     private const string GrantRepair1WhileMountedOnBlueHostEffectName = "GrantRepair1_WhileMountedOnBlueHost";
     private const string GrantRepair1WhileLinkedEffectName = "GrantRepair1_WhileLinked";
     private const string GrantRepair2WhileLinkedEffectName = "GrantRepair2_WhileLinked";
+    private const string GrantRepair2WhilePairedEffectName = "GrantRepair2_WhilePaired";
+    private const string GrantRepair1WhileOtherUnitWithFeatureEffectName = "GrantRepair1_WhileOtherUnitWithFeature";
+    private const string GrantRepair3WhileHp1EffectName = "GrantRepair3_WhileHp1";
     private const string GrantRepair2WhileHostHasAlphacideEffectName = "GrantRepair2_WhileHostHasAlphacide";
     private const int AlphacideFeatureId = 78;
 
@@ -503,6 +509,130 @@ public partial class BattleGameMain
             {
                 total += 1;
             }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// 【セット中】ユニット自身が得る《リペア》（GD03-008 ボリノーク・サマーン等）。
+    /// 任意のパイロットが乗っていればよい（リンク条件は不要）。
+    /// </summary>
+    private static int GetWhilePairedRepairAmount(CardController hostUnit)
+    {
+        if (hostUnit?.Data == null)
+        {
+            return 0;
+        }
+
+        CardController pilot = hostUnit.MountedPilot;
+        if (pilot?.Data == null || !pilot.Data.IsPilot())
+        {
+            return 0;
+        }
+
+        int total = 0;
+        if (hostUnit.Data.timedEffects == null)
+        {
+            return 0;
+        }
+
+        for (int i = 0; i < hostUnit.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = hostUnit.Data.timedEffects[i];
+            if (timed == null || string.IsNullOrWhiteSpace(timed.effectsName))
+            {
+                continue;
+            }
+
+            if (string.Equals(
+                    timed.effectsName.Trim(),
+                    GrantRepair2WhilePairedEffectName,
+                    StringComparison.Ordinal))
+            {
+                total += 2;
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// このユニット以外の指定 Feature 味方ユニットがいる間の《リペア1》（GD03-013 ハイザック等）。
+    /// </summary>
+    private int GetWhileOtherUnitWithFeatureRepairAmount(CardController hostUnit)
+    {
+        if (hostUnit?.Data?.timedEffects == null)
+        {
+            return 0;
+        }
+
+        PlayerType owner = ResolveCardOwner(hostUnit.transform);
+        EffectActivationContext ctx = BuildActivationContext(owner, hostUnit);
+        int total = 0;
+        for (int i = 0; i < hostUnit.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = hostUnit.Data.timedEffects[i];
+            if (timed == null || string.IsNullOrWhiteSpace(timed.effectsName))
+            {
+                continue;
+            }
+
+            if (!string.Equals(
+                    timed.effectsName.Trim(),
+                    GrantRepair1WhileOtherUnitWithFeatureEffectName,
+                    StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!EffectActivationEvaluator.AreTimedConditionsMet(timed, ctx))
+            {
+                continue;
+            }
+
+            total += 1;
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// このユニットが HP1 の間《リペア3》（GD03-061 バルバトス第6形態）。
+    /// 自分のターン終了時に、その時点の HP で判定する。
+    /// </summary>
+    private int GetWhileSelfHpRepairAmount(CardController hostUnit)
+    {
+        if (hostUnit?.Data?.timedEffects == null || hostUnit.CurrentHp <= 0)
+        {
+            return 0;
+        }
+
+        PlayerType owner = ResolveCardOwner(hostUnit.transform);
+        EffectActivationContext ctx = BuildActivationContext(owner, hostUnit);
+        int total = 0;
+        for (int i = 0; i < hostUnit.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = hostUnit.Data.timedEffects[i];
+            if (timed == null || string.IsNullOrWhiteSpace(timed.effectsName))
+            {
+                continue;
+            }
+
+            if (!string.Equals(
+                    timed.effectsName.Trim(),
+                    GrantRepair3WhileHp1EffectName,
+                    StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!EffectActivationEvaluator.AreTimedConditionsMet(timed, ctx))
+            {
+                continue;
+            }
+
+            total += 3;
         }
 
         return total;
