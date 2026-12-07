@@ -137,6 +137,7 @@ public class CardDatabase : MonoBehaviour
         preRelease = card.preRelease,
         hideFromCardList = card.hideFromCardList,
         cannotMountPilot = card.cannotMountPilot,
+        cannotBecomeActive = card.cannotBecomeActive,
     };
 }
 CardData ConvertToCardData(CardJson json)
@@ -200,6 +201,7 @@ CardData ConvertToCardData(CardJson json)
     card.preRelease = json.preRelease;
     card.hideFromCardList = json.hideFromCardList;
     card.cannotMountPilot = json.cannotMountPilot;
+    card.cannotBecomeActive = json.cannotBecomeActive;
     card.SetFeaturesFromIds(json.featureIds);
     card.SetPilotIdsFromIds(json.pilotIdIds);
 

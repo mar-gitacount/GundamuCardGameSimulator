@@ -87,27 +87,7 @@ MonoBehaviour:
       compareTargetStatToPriorChainPicked: 0
       abortRemainingChainOnSkip: 0
       requireChainObservationContext: 0
-      effectActivationConditions:
-      - boardSide: -1
-        checkKind: 36
-        turnCheck: -1
-        feature: {fileID: 0}
-        featureId: 0
-        features: []
-        featureIds: 
-        minimumCount: 1
-        levelAggregate: 0
-        compareOp: 0
-        compareValue: 0
-        unitCountCompareOp: 0
-        unitCountThreshold: 0
-        pilotCardId: 0
-        trashCardId: 0
-        pilotLevelThreshold: 0
-        activationStatTarget: -1
-        observedCardType: 0
-        destroyedByOwnerRelation: 0
-        cardNameContains: 
+      effectActivationConditions: [] 
       filterTargetUnitLevel: 0
       filterByTargetCardType: 0
       targetCardType: 0
@@ -121,6 +101,7 @@ MonoBehaviour:
       deployUnitOverrideAp: 0
       deployUnitOverrideHp: 0
       grantAttackFlagOnlyIfOff: 1
+      allowAlreadyRestedTargets: 1
       revealDiscardedToOpponent: 0
       forbidSkipHandDiscard: 0
       revealDrawnToPlayer: 0

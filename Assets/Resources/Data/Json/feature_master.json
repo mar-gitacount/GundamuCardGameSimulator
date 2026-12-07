@@ -243,7 +243,7 @@
         {
             "id": 41,
             "featureKey": "AEUG",
-            "displayName": "AEUG",
+            "displayName": "エゥーゴ",
             "description": ""
         },
         {
@@ -363,7 +363,7 @@
         {
             "id": 61,
             "featureKey": "Superpower_Bloc",
-            "displayName": "超大国ブロック",
+            "displayName": "超大国群",
             "description": ""
         },
         {
@@ -381,7 +381,7 @@
         {
             "id": 64,
             "featureKey": "UN",
-            "displayName": "UN",
+            "displayName": "国連",
             "description": ""
         },
         {
@@ -508,6 +508,18 @@
             "id": 85,
             "featureKey": "Mariemaia_Army",
             "displayName": "マリーメイア軍",
+            "description": ""
+        },
+        {
+            "id": 86,
+            "featureKey": "Space_Pirates",
+            "displayName": "宇宙海賊",
+            "description": ""
+        },
+        {
+            "id": 87,
+            "featureKey": "Southeast_Asian_Battlefront",
+            "displayName": "東南アジア戦線",
             "description": ""
         },
         {

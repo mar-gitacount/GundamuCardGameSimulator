@@ -34,12 +34,21 @@ MonoBehaviour:
   type: 6
   battleZones: 0
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 8
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: OnAction_GrantAllyXRounderPilotBattleDmgImmunity_Ap2OrAp5IfLv7_UntilEndOfBattle
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 84c3e94b07a84590b8f0300afcd528ce, type: 2}
   - {fileID: 11400000, guid: 22d7bcbae97d46c88689c8046d5f8f88, type: 2}
   - {fileID: 11400000, guid: 77b65f29e9db4ab2af788eca277ba655, type: 2}
-  pilotIds: []
+  pilotIds:
+  - {fileID: 11400000, guid: 06c45307f71e4b9f8fd2107aa8fba1b6, type: 2}
   link: []
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1
@@ -49,7 +58,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

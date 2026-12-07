@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000257
   gcgOfficialId: GD02-118
-  cardName: Heart Set on Revenge
+  cardName: 仇討ちの決意
   cost: 1
   level: 3
   power: 1
@@ -31,7 +31,7 @@ MonoBehaviour:
   sourceTitle: 16
   filterType: 0
   color: 5
-  type: 2
+  type: 6
   battleZones: 0
   attackFlg: 0
   timedEffects:
@@ -117,7 +117,8 @@ MonoBehaviour:
     observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 12cd7876f4ab43c3b9b0ba524711392d, type: 2}
-  pilotIds: []
+  pilotIds:
+  - {fileID: 11400000, guid: 8286e490de9644f586c245eda3382aaf, type: 2}
   link: []
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1

@@ -816,6 +816,13 @@ public partial class BattleGameMain
                 "このユニットに1ダメージを与えますか？",
                 "Deal 1 damage to this Unit?");
         }
+        else if (effect != null && effect.type == EffectType.RecoverHp)
+        {
+            int recoverAmount = effect.value > 0 ? effect.value : 1;
+            title.SetLocalizedText(
+                $"自分のユニット1つを{recoverAmount}回復しますか？",
+                $"Recover {recoverAmount} HP on 1 of your Units?");
+        }
         else if (effect != null && effect.type == EffectType.DeployBase)
         {
             title.SetLocalizedText(
@@ -827,6 +834,18 @@ public partial class BattleGameMain
             title.SetLocalizedText(
                 "【バースト】このカードをユニットとして配備しますか？",
                 "[Burst] Deploy this card as a Unit?");
+        }
+        else if (effect != null && effect.type == EffectType.Bounce)
+        {
+            title.SetLocalizedText(
+                "その相手のユニットを手札に戻しますか？",
+                "Return that enemy Unit to its owner's hand?");
+        }
+        else if (effect != null && effect.type == EffectType.GrantBlockerUntilEndOfTurn)
+        {
+            title.SetLocalizedText(
+                "味方ユニット1つに《ブロッカー》を与えますか？",
+                "Grant <Blocker> to 1 of your Units?");
         }
         else if (effect != null
             && !string.IsNullOrEmpty(effect.choicePromptJa)
@@ -877,6 +896,12 @@ public partial class BattleGameMain
                 "辞退するとトラッシュへ送られます（バーストを発動しなくてもよい）。",
                 "Decline to send it to Trash (you may skip Burst).");
         }
+        else if (effect != null && effect.type == EffectType.GrantBlockerUntilEndOfTurn)
+        {
+            subtitle.SetLocalizedText(
+                "《ブロッカー》：レストにすることでアタック先をこのユニットにする。辞退もできます。",
+                "<Blocker>: by Resting, this Unit becomes the attack target. You may decline.");
+        }
         else
         {
             subtitle.text = string.Empty;
@@ -891,8 +916,21 @@ public partial class BattleGameMain
         void ClosePopup()
         {
             isOnActionPopupOpen = false;
-            activeOnActionPopupRoot = null;
-            Destroy(root);
+            if (activeOnActionPopupRoot == root)
+            {
+                activeOnActionPopupRoot = null;
+            }
+
+            Image overlay = root != null ? root.GetComponent<Image>() : null;
+            if (overlay != null)
+            {
+                overlay.raycastTarget = false;
+            }
+
+            if (root != null)
+            {
+                Destroy(root);
+            }
         }
 
         Button noBtn = root.CreateChildButton("No");
@@ -935,7 +973,13 @@ public partial class BattleGameMain
             ClosePopup();
         });
 
-        yield return new WaitUntil(() => dismissed);
+        yield return new WaitUntil(() => dismissed || root == null);
+
+        if (!dismissed)
+        {
+            onDeclined?.Invoke();
+            yield break;
+        }
 
         if (accepted)
         {
@@ -999,8 +1043,32 @@ public partial class BattleGameMain
             defenderHpBefore,
             defender.CurrentHp);
 
-        int attackerHpAfter = attacker.CurrentHp;
-        int defenderHpAfter = defender.CurrentHp;
+        NotifyAllyDealtBattleDamageToEnemyUnitWatchThen(
+            attacker,
+            attackerOwner,
+            defender,
+            defenderOwner,
+            attackerHpBefore,
+            defenderHpBefore,
+            () => FinishEffectBattleAfterDealtDamageWatch(
+                attacker,
+                attackerOwner,
+                defender,
+                defenderOwner,
+                attackerHpBefore,
+                defenderHpBefore));
+    }
+
+    private void FinishEffectBattleAfterDealtDamageWatch(
+        CardController attacker,
+        PlayerType attackerOwner,
+        CardController defender,
+        PlayerType defenderOwner,
+        int attackerHpBefore,
+        int defenderHpBefore)
+    {
+        int attackerHpAfter = attacker != null ? attacker.CurrentHp : 0;
+        int defenderHpAfter = defender != null ? defender.CurrentHp : 0;
 
         AssignBattleInstanceIdIfNeeded(attacker);
         AssignBattleInstanceIdIfNeeded(defender);
@@ -1011,7 +1079,10 @@ public partial class BattleGameMain
         int areaShieldAfter = -1;
         int areaExBaseAfter = -1;
         int areaBaseHpAfter = -1;
-        if (defenderHpAfter <= 0 && !ShouldSuppressBattleTrashDueToIncomingRedirect(defender))
+        if (defender != null
+            && defenderHpAfter <= 0
+            && IsCardOnBattleZone(defender)
+            && !ShouldSuppressBattleTrashDueToIncomingRedirect(defender))
         {
             ClearPendingDefenderDeployedBaseHpForOnlineSync();
             _suppressOnlineDefenderAreaStateNotify = true;
@@ -1056,14 +1127,17 @@ public partial class BattleGameMain
             defenderExBaseAfter: areaExBaseAfter,
             defenderDeployedBaseHpAfter: areaBaseHpAfter);
 
-        if (attacker.CurrentHp <= 0 && !ShouldSuppressBattleTrashDueToIncomingRedirect(attacker))
+        if (attacker != null
+            && attacker.CurrentHp <= 0
+            && IsCardOnBattleZone(attacker)
+            && !ShouldSuppressBattleTrashDueToIncomingRedirect(attacker))
         {
             SendCardToTrash(attacker, attackerOwner);
         }
 
         Debug.Log(
-            $"[EffectBattle] Result {attacker.Data.cardName} HP:{attackerHpBefore}->{attacker.CurrentHp} "
-            + $"{defender.Data.cardName} HP:{defenderHpBefore}->{defender.CurrentHp} "
+            $"[EffectBattle] Result {attacker?.Data?.cardName} HP:{attackerHpBefore}->{attackerHpAfter} "
+            + $"{defender?.Data?.cardName} HP:{defenderHpBefore}->{defenderHpAfter} "
             + $"areaSnap:{includeAreaSnapshot} baseHp:{areaBaseHpAfter}");
 
         ClearEndOfBattleCombatModifiers("effect battle");

@@ -568,13 +568,13 @@ public partial class BattleGameMain
 
         if (unit.AttackFlgState == AttackFlg.True)
         {
-            return true;
+            return UnitMeetsAttackFeatureDeployRestriction(unit);
         }
 
         if (linkMountUnit == unit && linkMountPilot != null && linkMountPilot.Data != null
             && UnitLinkExtensions.MatchesLinkPilot(unit.Data, linkMountPilot.Data))
         {
-            return true;
+            return UnitMeetsAttackFeatureDeployRestriction(unit);
         }
 
         return false;

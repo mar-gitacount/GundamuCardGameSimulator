@@ -420,6 +420,8 @@ public class Card : MonoBehaviour
             return;
         }
 
+        CardKeywordIconOverlay.Hide(cardObject);
+
         if (!DeveloperModeAccess.ShouldShowCardIdOverlay)
         {
             Transform hidden = cardObject.transform.Find(CardIdLabelName);

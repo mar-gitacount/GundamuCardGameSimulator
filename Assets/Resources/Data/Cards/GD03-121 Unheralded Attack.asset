@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000378
   gcgOfficialId: GD03-121
-  cardName: Unheralded Attack
+  cardName: 無断出撃
   cost: 1
   level: 1
   power: 1

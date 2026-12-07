@@ -1158,14 +1158,19 @@ public partial class BattleGameMain
             }
         }
 
+        CardController destroyedBase = GetDeployedBaseForRuleSide(ToRuleSide(destroyedOwnerFromSenderView));
+        TryPrepareOnlineWaitForEnemyDeployedBaseOnDestroyed(destroyedBase, destroyedOwnerFromSenderView);
+        int waitId = ConsumePendingDeployedBaseOnDestroyedRequestId();
         _pendingOnlineEffectChanges.Add(new OnlineBattleUnitEffectChange
         {
             changeKind = OnlineBattleEffectSyncPayload.ChangeKindDestroyDeployedBase,
             targetZoneOwnerSide = (int)destroyedOwnerFromSenderView,
-            hpAfter = 0
+            hpAfter = 0,
+            onDestroyedRequestId = waitId
         });
         Debug.Log(
-            $"[EffectSync][QueueDestroyDeployedBase] senderOwner:{destroyedOwnerFromSenderView}");
+            $"[EffectSync][QueueDestroyDeployedBase] senderOwner:{destroyedOwnerFromSenderView} "
+            + $"onDestroyedRequestId:{waitId}");
     }
 
     /// <summary>AttackActiveEnemyUnit のランタイム付与を相手クライアントへ同期する。</summary>
@@ -2209,6 +2214,8 @@ public partial class BattleGameMain
             pendingOnAttackEffectResolvedAttacker = null;
             PlayerType endingTurnSide = PlayerType.Enemy;
             TriggerAllTimedEffectsForSide(endingTurnSide, EffectTiming.OnTurnEnd);
+            yield return new WaitUntil(() => _unitActivatedByEffectWatchRunning <= 0);
+            ClearPilotMountedThisTurnForSide(endingTurnSide);
             ClearTimedStatModifiersForAllInPlayCards(EffectDuration.UntilEndOfTurn);
             ClearAttackActiveEnemyGrants(EffectDuration.UntilEndOfTurn);
             ClearNotDirectAttackGrants(EffectDuration.UntilEndOfTurn);
@@ -2610,7 +2617,8 @@ public partial class BattleGameMain
                 defenderExBaseAfter,
                 directAttackWin,
                 ConsumeOnlineBrokenShieldCardIdsForAttackNotify(),
-                defenderDeployedBaseHpAfter: defenderDeployedBaseHpAfter)));
+                defenderDeployedBaseHpAfter: defenderDeployedBaseHpAfter,
+                baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId())));
     }
 
     private void NotifyLocalUnitAttackResolved(
@@ -2656,7 +2664,8 @@ public partial class BattleGameMain
                 _combatRedirectSyncHpAfter,
                 _combatRedirectSyncZoneSide,
                 _combatRedirectSyncIsBase,
-                includeRedirectSnapshot: _combatRedirectSyncInstanceId > 0 || _combatRedirectSyncIsBase != 0)));
+                includeRedirectSnapshot: _combatRedirectSyncInstanceId > 0 || _combatRedirectSyncIsBase != 0,
+                baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId())));
         ClearCombatRedirectRecipientOnlineSync();
     }
 
@@ -2700,6 +2709,7 @@ public partial class BattleGameMain
         finally
         {
             _applyingRemoteBattleAction = false;
+            RefreshConditionalBlockerAbilities();
             // リモート HP 反映後に、アクションで選んだ回復をダメージステップ後として適用する。
             FlushPendingPostCombatRecovers();
             // リモート適用中は HandDeckState が抑止されるため、被攻撃ドロー等をここで送る。
@@ -2766,11 +2776,16 @@ public partial class BattleGameMain
             attacker,
             Gundam2024RuleScript.PlayerSide.Player,
             PlayerType.Enemy);
+        bool ignoreRemoteShieldCards = ShouldIgnoreAllyShieldCardsBattleDamageFromEnemyUnit(
+            Gundam2024RuleScript.PlayerSide.Player,
+            attacker,
+            PlayerType.Enemy);
         if (!ignoreRemoteBaseDamage)
         {
             ApplyRemoteDeployedBaseHpUpdate(
                 Gundam2024RuleScript.PlayerSide.Player,
-                action.defenderDeployedBaseHpAfter);
+                action.defenderDeployedBaseHpAfter,
+                action.baseOnDestroyedRequestId);
         }
         else
         {
@@ -2782,7 +2797,9 @@ public partial class BattleGameMain
         Gundam2024RuleScript.PlayerState defender = gundamRule.Player;
         int oldShield = defender.shield;
         int oldExBase = defender.exBase;
-        defender.shield = Mathf.Max(0, action.defenderShieldAfter);
+        defender.shield = ignoreRemoteShieldCards
+            ? oldShield
+            : Mathf.Max(0, action.defenderShieldAfter);
         if (!ignoreRemoteBaseDamage)
         {
             defender.exBase = Mathf.Max(0, action.defenderExBaseAfter);
@@ -2798,6 +2815,8 @@ public partial class BattleGameMain
         SyncResourceViewsFromRule(Gundam2024RuleScript.PlayerSide.Player);
         SyncBaseZoneHeaderDisplay(Gundam2024RuleScript.PlayerSide.Player);
         ReconcileShieldStateWithZone(Gundam2024RuleScript.PlayerSide.Player, force: true);
+        // EX／配備ベース破壊は攻撃側で先に再評価済み。防御側もスナップショット適用後に《ブロッカー》を落とす。
+        RefreshConditionalBlockerAbilities();
         ClearEndOfBattleCombatModifiers("remote shield attack");
         Debug.Log(
             $"[OnlineBattle] Remote shield attack applied. shield={oldShield}->{defender.shield} "
@@ -3061,7 +3080,8 @@ public partial class BattleGameMain
 
         ApplyRemoteDeployedBaseHpUpdate(
             Gundam2024RuleScript.PlayerSide.Player,
-            action.defenderDeployedBaseHpAfter);
+            action.defenderDeployedBaseHpAfter,
+            action.baseOnDestroyedRequestId);
 
         Gundam2024RuleScript.PlayerState defender = gundamRule != null ? gundamRule.Player : null;
         if (defender != null)
@@ -3080,6 +3100,7 @@ public partial class BattleGameMain
         SyncResourceViewsFromRule(Gundam2024RuleScript.PlayerSide.Player);
         SyncBaseZoneHeaderDisplay(Gundam2024RuleScript.PlayerSide.Player);
         ReconcileShieldStateWithZone(Gundam2024RuleScript.PlayerSide.Player, force: true);
+        RefreshConditionalBlockerAbilities();
         Debug.Log(
             $"[OnlineBattle] Defender area snapshot applied from attack payload. "
             + $"shield={action.defenderShieldAfter} exBase={action.defenderExBaseAfter} "
@@ -3293,7 +3314,15 @@ public partial class BattleGameMain
                     change.targetZoneOwnerSide == (int)PlayerType.Enemy
                         ? PlayerType.Enemy
                         : PlayerType.Player;
-                ApplyRemoteDestroyDeployedBase(senderDestroyedOwner);
+                PlayerType localOwner = MirrorOnlineZoneOwner(senderDestroyedOwner);
+                CardController localBase = GetDeployedBaseForRuleSide(ToRuleSide(localOwner));
+                if (!TryBeginOwnerDeployedBaseOnDestroyedResolution(
+                        localBase,
+                        change.onDestroyedRequestId))
+                {
+                    ApplyRemoteDestroyDeployedBase(senderDestroyedOwner);
+                }
+
                 continue;
             }
 
@@ -3334,6 +3363,8 @@ public partial class BattleGameMain
                             unit,
                             change.effectDamageTakenWatchRequestId);
                     }
+
+                    NotifyAllyUnitTookEffectDamageIfNeeded(unit, beforeHp);
 
                     if (unit.Data != null && unit.Data.type == Type.Base)
                     {

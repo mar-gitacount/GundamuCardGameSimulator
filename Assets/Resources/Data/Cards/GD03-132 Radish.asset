@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000388
   gcgOfficialId: GD03-132
-  cardName: Radish
+  cardName: ラーディッシュ
   cost: 1
   level: 2
   power: 0
@@ -32,7 +32,7 @@ MonoBehaviour:
   filterType: 0
   color: 5
   type: 3
-  battleZones: 0
+  battleZones: 1
   attackFlg: 0
   timedEffects:
   - timing: 5

@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 45
   gcgOfficialId: GD03-020
-  cardName: Zaku 2 FZ
-  cost: 3
-  level: 4
-  power: 4
-  hp: 3
+  cardName: "Zaku II (Modified)"
+  cost: 2
+  level: 2
+  power: 1
+  hp: 2
   imageName: {fileID: 0}
   image: {fileID: 0}
   imageAddress: Data/Images/45_Zaku 2 FZ
@@ -32,13 +32,76 @@ MonoBehaviour:
   filterType: 0
   color: 1
   type: 0
-  battleZones: 0
+  battleZones: 3
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 15
+    activationConditions:
+    - boardSide: 4
+      checkKind: 15
+      turnCheck: -1
+      feature: {fileID: 11400000, guid: f2d0e1bc726e466bad36bdba65b24915, type: 2}
+      featureId: 47
+      features: []
+      featureIds: 
+      minimumCount: 4
+      levelAggregate: 0
+      compareOp: 0
+      compareValue: 0
+      unitCountCompareOp: 0
+      unitCountThreshold: 0
+      pilotCardId: 0
+      trashCardId: 0
+      pilotLevelThreshold: 0
+      activationStatTarget: -1
+      observedCardType: 0
+      destroyedByOwnerRelation: 0
+      cardNameContains: 
+    requireChainObservationContext: 0
+    effectsName: DeployAdBalloonToken2_Rested
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
+  - timing: 10
+    activationConditions:
+    - boardSide: 0
+      checkKind: 26
+      turnCheck: -1
+      feature: {fileID: 0}
+      featureId: 0
+      features: []
+      featureIds: 
+      minimumCount: 1
+      levelAggregate: 0
+      compareOp: 0
+      compareValue: 0
+      unitCountCompareOp: 0
+      unitCountThreshold: 0
+      pilotCardId: 0
+      trashCardId: 0
+      pilotLevelThreshold: 0
+      activationStatTarget: -1
+      observedCardType: 0
+      destroyedByOwnerRelation: 0
+      cardNameContains: Ad Balloon
+    requireChainObservationContext: 0
+    effectsName: BattleDamageImmunity_FromEnemyUnits_WhileOwnerHasAdBalloon
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: e0793995189d51249b8e6616badc53d3, type: 2}
+  - {fileID: 11400000, guid: f2d0e1bc726e466bad36bdba65b24915, type: 2}
   pilotIds: []
-  link: []
+  link:
+  - pilotCardId: 0
+    linkPilotIds:
+    - {fileID: 11400000, guid: f5862163013a4c308d05eeb2ec344629, type: 2}
+    linkPilotIdIds: 
+    pilotFeatures: []
+    pilotFeatureIds: 
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1
   isBlocker: 0
@@ -49,6 +112,7 @@ MonoBehaviour:
   repairAmount: 0
   notUsedOnline: 0
   cannotMountPilot: 0
+  cannotBecomeActive: 0
   gcgId:
     setKind: 2
     setNumber: 3

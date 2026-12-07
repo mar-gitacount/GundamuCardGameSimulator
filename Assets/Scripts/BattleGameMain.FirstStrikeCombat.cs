@@ -182,12 +182,21 @@ public partial class BattleGameMain
             for (int j = 0; j < effects.Count; j++)
             {
                 EffectData effect = effects[j];
-                if (effect != null
-                    && effect.type == EffectType.FirstStrike
-                    && effect.target == TargetType.Self)
+                if (effect == null
+                    || effect.type != EffectType.FirstStrike
+                    || effect.target != TargetType.Self)
                 {
-                    return true;
+                    continue;
                 }
+
+                // OnAttack 先制に加え、条件付き印刷《先制攻撃》（Permanent）も戦闘時に再評価する。
+                if (timed.timing != EffectTiming.OnAttack
+                    && effect.duration != EffectDuration.Permanent)
+                {
+                    continue;
+                }
+
+                return true;
             }
         }
 

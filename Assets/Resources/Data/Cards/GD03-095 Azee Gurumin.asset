@@ -43,7 +43,7 @@ MonoBehaviour:
     activationCost: 0
     oncePerTurn: 0
     observedUnitTriggerKind: -1
-  - timing: 0
+  - timing: 38
     activationConditions: []
     requireChainObservationContext: 0
     effectsName: DebuffEnemyAp1_UntilEOT_SelectSingle

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000319
   gcgOfficialId: GD03-058
-  cardName: Farsia
+  cardName: ファルシア
   cost: 2
   level: 2
   power: 2
@@ -35,10 +35,10 @@ MonoBehaviour:
   battleZones: 3
   attackFlg: 0
   timedEffects:
-  - timing: 13
+  - timing: 0
     activationConditions: []
     requireChainObservationContext: 0
-    effectsName: DebuffSelfCost1_Permanent
+    effectsName: TrashPrintedCostMinus1
     effects: []
     activationCost: 0
     oncePerTurn: 0
@@ -62,7 +62,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

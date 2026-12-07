@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000341
   gcgOfficialId: GD03-081
-  cardName: AEU Enact Demonstration Color
+  cardName: AEUイナクト（デモカラー）
   cost: 1
   level: 2
   power: 2
@@ -34,7 +34,15 @@ MonoBehaviour:
   type: 0
   battleZones: 3
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 0
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: CanOnlyAttackIfOwnerDeployedSuperpowerBlocOrUnThisTurn
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 09da38c0800e41acb3468a347c785209, type: 2}
   pilotIds: []
@@ -53,7 +61,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

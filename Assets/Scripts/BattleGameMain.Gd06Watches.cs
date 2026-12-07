@@ -915,6 +915,8 @@ public partial class BattleGameMain
             return;
         }
 
+        NotifyUnitActivatedByEffectIfNeeded(blocker);
+
         Debug.Log(
             $"[OnBlockerActivated] Activate {blocker.Data.cardName}(id:{blocker.Data.id}) "
             + $"instance:{blocker.BattleInstanceId}");

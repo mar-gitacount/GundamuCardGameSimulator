@@ -313,7 +313,34 @@ public partial class BattleGameMain
 
         if (effect != null && effect.type == EffectType.AddFromTrashToHand)
         {
-            ApplyAddFromTrashToHandEffect(sourceCard, ownerType, effect, onChainContinue);
+            if (CollectAddFromTrashToHandCandidates(ownerType, effect).Count == 0)
+            {
+                Debug.Log(
+                    $"[EffectChain] AddFromTrashToHand 候補なし。効果をスキップ "
+                    + $"(cardId:{sourceCard?.Data?.id})");
+                if (effect.abortRemainingChainOnSkip)
+                {
+                    return;
+                }
+
+                onChainContinue?.Invoke();
+                return;
+            }
+
+            ApplyAddFromTrashToHandEffect(
+                sourceCard,
+                ownerType,
+                effect,
+                onComplete: onChainContinue,
+                onSkipped: () =>
+                {
+                    if (effect.abortRemainingChainOnSkip)
+                    {
+                        return;
+                    }
+
+                    onChainContinue?.Invoke();
+                });
             return;
         }
 
@@ -399,15 +426,73 @@ public partial class BattleGameMain
     private List<TimedEffectData> CollectOnLookBlocks(CardController sourceCard, PlayerType ownerType)
     {
         List<TimedEffectData> blocks = new List<TimedEffectData>();
-        if (sourceCard == null || sourceCard.Data == null || sourceCard.Data.timedEffects == null)
+        if (sourceCard == null)
         {
             return blocks;
         }
 
         EffectActivationContext activationContext = BuildActivationContext(ownerType, sourceCard);
-        for (int i = 0; i < sourceCard.Data.timedEffects.Count; i++)
+        AppendOnLookBlocksFromTimedList(sourceCard.Data?.timedEffects, activationContext, blocks);
+        AppendOnLookBlocksFromTimedList(sourceCard.MountedPilot?.Data?.timedEffects, activationContext, blocks);
+        return blocks;
+    }
+
+    private static bool SourceHasChooseLookedToDeckTopOnLook(CardController sourceCard)
+    {
+        return TimedListHasChooseLookedToDeckTopOnLook(sourceCard?.Data?.timedEffects)
+            || TimedListHasChooseLookedToDeckTopOnLook(sourceCard?.MountedPilot?.Data?.timedEffects);
+    }
+
+    private static bool TimedListHasChooseLookedToDeckTopOnLook(IList<TimedEffectData> timedList)
+    {
+        if (timedList == null)
         {
-            TimedEffectData timed = sourceCard.Data.timedEffects[i];
+            return false;
+        }
+
+        for (int i = 0; i < timedList.Count; i++)
+        {
+            TimedEffectData timed = timedList[i];
+            if (timed == null || timed.timing != EffectTiming.OnLook)
+            {
+                continue;
+            }
+
+            IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+            for (int ei = 0; ei < resolved.Count; ei++)
+            {
+                EffectData effect = resolved[ei];
+                if (effect != null
+                    && (effect.type == EffectType.ChooseLookedToDeckTopThenTrashRemainder
+                        || effect.type == EffectType.ChooseLookedToDeckTopThenBottomRemainder))
+                {
+                    return true;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(timed.effectsName)
+                && timed.effectsName.IndexOf("DeckTop", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void AppendOnLookBlocksFromTimedList(
+        IList<TimedEffectData> timedList,
+        EffectActivationContext activationContext,
+        List<TimedEffectData> blocks)
+    {
+        if (timedList == null || blocks == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < timedList.Count; i++)
+        {
+            TimedEffectData timed = timedList[i];
             if (timed == null || !timed.IsOnLookResolutionBlock())
             {
                 continue;
@@ -418,10 +503,13 @@ public partial class BattleGameMain
                 continue;
             }
 
+            if (blocks.Contains(timed))
+            {
+                continue;
+            }
+
             blocks.Add(timed);
         }
-
-        return blocks;
     }
 
     private void TriggerOnLookEffects(LookResolutionContext context, System.Action onComplete)
@@ -437,6 +525,12 @@ public partial class BattleGameMain
         {
             if (context.OwnerType == PlayerType.Player)
             {
+                if (SourceHasChooseLookedToDeckTopOnLook(context.SourceCard))
+                {
+                    ShowLookDeckPickToTopThenTrashPopup(context, 1, onComplete);
+                    return;
+                }
+
                 ShowLookDeckViewOnlyPopup(context, onComplete);
             }
             else
@@ -1964,15 +2058,23 @@ public partial class BattleGameMain
             return;
         }
 
-        bool selectionMode = selectableEntries != null && selectableEntries.Count > 0 && pickCount > 0;
-        HashSet<int> selectableIds = new HashSet<int>();
-        if (selectionMode)
+        if ((commitKind == LookDeckPickCommitKind.ChooseToDeckTopThenTrashRemainder
+                || commitKind == LookDeckPickCommitKind.ChooseToHandThenTrashRemainder
+                || commitKind == LookDeckPickCommitKind.ChooseToDeckTopThenBottomRemainder)
+            && (selectableEntries == null || selectableEntries.Count == 0))
         {
-            for (int i = 0; i < selectableEntries.Count; i++)
-            {
-                selectableIds.Add(selectableEntries[i].CardId);
-            }
+            selectableEntries = context.Entries;
         }
+
+        if (pickCount <= 0
+            && (commitKind == LookDeckPickCommitKind.ChooseToDeckTopThenTrashRemainder
+                || commitKind == LookDeckPickCommitKind.ChooseToHandThenTrashRemainder
+                || commitKind == LookDeckPickCommitKind.ChooseToDeckTopThenBottomRemainder))
+        {
+            pickCount = 1;
+        }
+
+        bool selectionMode = selectableEntries != null && selectableEntries.Count > 0 && pickCount > 0;
 
         DestroyActiveLookDeckPopupIfAny();
         GameObject root = new GameObject("LookDeckTopPopup", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -1983,6 +2085,19 @@ public partial class BattleGameMain
         Image dim = root.GetComponent<Image>();
         dim.color = new Color(0f, 0f, 0f, 0.55f);
         dim.raycastTarget = true;
+
+        Canvas overlayCanvas = root.GetComponent<Canvas>();
+        if (overlayCanvas == null)
+        {
+            overlayCanvas = root.AddComponent<Canvas>();
+        }
+
+        overlayCanvas.overrideSorting = true;
+        overlayCanvas.sortingOrder = 520;
+        if (root.GetComponent<UnityEngine.UI.GraphicRaycaster>() == null)
+        {
+            root.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+        }
 
         TextMeshProUGUI title = root.CreateChildTextCustom("LookDeckTitle", UIAnchor.TopCenter, 720, 52);
         if (selectionMode)
@@ -2015,6 +2130,12 @@ public partial class BattleGameMain
         RectTransform scrollRt = scrollGo.GetComponent<RectTransform>();
         scrollRt.anchoredPosition = new Vector2(0f, -100f);
         scrollGo.ConfigureGridCellFromViewportHeight(0.78f, 56f);
+        Image scrollBg = scrollGo.GetComponent<Image>();
+        if (scrollBg != null)
+        {
+            scrollBg.color = new Color(0f, 0f, 0f, 0f);
+            scrollBg.raycastTarget = false;
+        }
 
         ScrollRect sr = scrollGo.GetComponent<ScrollRect>();
         RectTransform content = sr != null ? sr.content : null;
@@ -2043,20 +2164,14 @@ public partial class BattleGameMain
                 bool isSelected = false;
                 for (int p = 0; p < pendingPicks.Count; p++)
                 {
-                    if (pendingPicks[p] != null && pendingPicks[p].CardId == kv.Key)
+                    if (pendingPicks[p] != null && pendingPicks[p].DeckIndex == kv.Key)
                     {
                         isSelected = true;
                         break;
                     }
                 }
 
-                Image img = kv.Value.GetComponent<Image>();
-                if (img != null)
-                {
-                    img.color = isSelected
-                        ? new Color(0.55f, 1f, 0.65f, 1f)
-                        : Color.white;
-                }
+                SetExileTrashSelectionHighlight(kv.Value, isSelected);
             }
         }
 
@@ -2069,7 +2184,7 @@ public partial class BattleGameMain
 
             for (int i = 0; i < pendingPicks.Count; i++)
             {
-                if (pendingPicks[i] != null && pendingPicks[i].CardId == entry.CardId)
+                if (pendingPicks[i] != null && pendingPicks[i].DeckIndex == entry.DeckIndex)
                 {
                     pendingPicks.RemoveAt(i);
                     RefreshSelectionVisuals();
@@ -2171,39 +2286,24 @@ public partial class BattleGameMain
                     continue;
                 }
 
-                bool canPick = selectionMode && selectableIds.Contains(entry.CardId);
+                bool canPick = selectionMode;
                 GameObject go = Instantiate(CardImagePrefab, content);
-                cardVisualById[entry.CardId] = go;
+                cardVisualById[entry.DeckIndex] = go;
                 CardController cc = go.GetComponent<CardController>();
                 if (cc != null)
                 {
-                    if (canPick)
-                    {
-                        LookedDeckEntry entryRef = entry;
-                        cc.SetUp(entry.Data, _ => TogglePendingPick(entryRef));
-                    }
-                    else
-                    {
-                        cc.SetUp(entry.Data, _ => { });
-                    }
+                    cc.SetUp(entry.Data, _ => { });
                 }
 
-                if (!canPick && selectionMode)
-                {
-                    CanvasGroup cg = go.GetComponent<CanvasGroup>();
-                    if (cg == null)
-                    {
-                        cg = go.AddComponent<CanvasGroup>();
-                    }
-
-                    cg.alpha = 0.45f;
-                    cg.blocksRaycasts = false;
-                }
+                LookedDeckEntry entryRef = entry;
+                BindLookDeckCardPickButton(go, canPick ? () => TogglePendingPick(entryRef) : null);
+                SetExileTrashSelectionHighlight(go, false);
 
                 TextMeshProUGUI info = go.CreateChildTextCustom("LookDeckCardOrder", UIAnchor.TopLeft, 120, 24);
                 info.text = $"#{i + 1}";
                 info.fontSize = 14;
                 info.color = Color.white;
+                info.raycastTarget = false;
                 info.GetComponent<RectTransform>().anchoredPosition = new Vector2(4f, -4f);
             }
         }
@@ -2253,6 +2353,55 @@ public partial class BattleGameMain
             closeRt.pivot = new Vector2(0.5f, 0f);
             closeRt.anchoredPosition = new Vector2(0f, 36f);
             closeBtn.onClick.AddListener(ClosePopup);
+        }
+    }
+
+    /// <summary>
+    /// ユニット選択 UI と同じく Button.onClick で選ぶ。
+    /// Card は詳細（FilterPanel）を出すので外す。
+    /// </summary>
+    private static void BindLookDeckCardPickButton(GameObject go, System.Action onPick)
+    {
+        if (go == null)
+        {
+            return;
+        }
+
+        Card detailCard = go.GetComponent<Card>();
+        if (detailCard != null)
+        {
+            detailCard.enabled = false;
+            UnityEngine.Object.DestroyImmediate(detailCard);
+        }
+
+        Button btn = go.GetComponent<Button>();
+        if (btn == null)
+        {
+            btn = go.AddComponent<Button>();
+        }
+
+        Image graphic = go.GetComponent<Image>();
+        if (graphic != null)
+        {
+            graphic.color = Color.white;
+            graphic.raycastTarget = true;
+        }
+
+        btn.enabled = true;
+        btn.interactable = true;
+        btn.transition = Selectable.Transition.None;
+        btn.targetGraphic = graphic;
+        ColorBlock colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = Color.white;
+        colors.pressedColor = Color.white;
+        colors.selectedColor = Color.white;
+        colors.disabledColor = Color.white;
+        btn.colors = colors;
+        btn.onClick = new Button.ButtonClickedEvent();
+        if (onPick != null)
+        {
+            btn.onClick.AddListener(() => onPick());
         }
     }
 }

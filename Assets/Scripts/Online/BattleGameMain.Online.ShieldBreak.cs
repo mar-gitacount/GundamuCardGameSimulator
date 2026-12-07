@@ -216,7 +216,8 @@ public partial class BattleGameMain
                 defenderExBaseAfter: defender.exBase,
                 directAttackWin: false,
                 defenderDeployedBaseHpAfter: defenderDeployedBaseHpAfter,
-                includeDefenderAreaSnapshot: true)));
+                includeDefenderAreaSnapshot: true,
+                baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId())));
         Debug.Log(
             $"[OnlineBattle] Defender area state sync sent. shield={defender.shield} exBase={defender.exBase} "
             + $"baseHp:{defenderDeployedBaseHpAfter}");
@@ -254,7 +255,8 @@ public partial class BattleGameMain
             cardIds,
             requestId,
             deferred.SimultaneousReveal,
-            defenderDeployedBaseHpAfter);
+            defenderDeployedBaseHpAfter,
+            baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId());
         string attackMessage = EosOnlineBattleMessage.CreateAttack(attackPayload);
         int attackBytes = System.Text.Encoding.UTF8.GetByteCount(attackMessage);
         bool attackSent = SendOnlineBattleMessage(attackMessage);

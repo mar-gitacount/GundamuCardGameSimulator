@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000336
   gcgOfficialId: GD03-076
-  cardName: Freedom Gundam (METEOR)
+  cardName: フリーダムガンダム（ミーティア）
   cost: 6
   level: 8
   power: 6
@@ -34,7 +34,35 @@ MonoBehaviour:
   type: 0
   battleZones: 1
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 40
+    activationConditions:
+    - boardSide: -1
+      checkKind: 7
+      turnCheck: 0
+      feature: {fileID: 11400000, guid: 8f2a1b3c4d5e6f708192a3b4c5d6e7f8, type: 2}
+      featureId: 8
+      features: []
+      featureIds: 
+      minimumCount: 1
+      levelAggregate: 0
+      compareOp: 0
+      compareValue: 0
+      unitCountCompareOp: 0
+      unitCountThreshold: 0
+      pilotCardId: 0
+      trashCardId: 0
+      pilotLevelThreshold: 0
+      activationStatTarget: -1
+      observedCardType: 0
+      destroyedByOwnerRelation: 0
+      cardNameContains: 
+    requireChainObservationContext: 0
+    effectsName: BounceDamagedEnemy_Optional_OnAllyDealtBattleDamage
+    effects: []
+    activationCost: 0
+    oncePerTurn: 1
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 8f2a1b3c4d5e6f708192a3b4c5d6e7f8, type: 2}
   pilotIds: []
@@ -53,7 +81,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

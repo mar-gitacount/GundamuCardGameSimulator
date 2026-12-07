@@ -60,6 +60,11 @@ public class OnlineBattleActionPayload
     /// -1=変更なし、0=破壊済み、1 以上=現在 HP。
     /// </summary>
     public int defenderDeployedBaseHpAfter;
+    /// <summary>
+    /// 配備ベース破壊時の OnDestroyed 待機 requestId（0=なし）。
+    /// ShieldAttack の requestId はシールド破壊握手と共用できないため独立させる。
+    /// </summary>
+    public int baseOnDestroyedRequestId;
     /// <summary>DeployBase / DeployShield 同期：シールドゾーンのカード ID 列（先頭＝外側）。</summary>
     public int[] shieldZoneCardIds;
     /// <summary>OnActionCommandUsed 用。効果対象ユニットの cardId。-1 は未指定。</summary>
@@ -315,7 +320,8 @@ public class OnlineBattleActionPayload
         int shieldBreakRequestId = 0,
         bool shieldBreakSimultaneousReveal = false,
         int defenderDeployedBaseHpAfter = -1,
-        bool includeDefenderAreaSnapshot = false)
+        bool includeDefenderAreaSnapshot = false,
+        int baseOnDestroyedRequestId = 0)
     {
         bool areaSync = includeDefenderAreaSnapshot
             || attackerInstanceId <= 0
@@ -332,7 +338,8 @@ public class OnlineBattleActionPayload
             requestId = shieldBreakRequestId,
             shieldBreakSimultaneousReveal = shieldBreakSimultaneousReveal,
             defenderDeployedBaseHpAfter = defenderDeployedBaseHpAfter,
-            includeDefenderAreaSnapshot = areaSync
+            includeDefenderAreaSnapshot = areaSync,
+            baseOnDestroyedRequestId = baseOnDestroyedRequestId
         });
     }
 
@@ -416,7 +423,8 @@ public class OnlineBattleActionPayload
         int redirectHpAfter = 0,
         int redirectZoneSide = 0,
         int redirectIsBase = 0,
-        bool includeRedirectSnapshot = false)
+        bool includeRedirectSnapshot = false,
+        int baseOnDestroyedRequestId = 0)
     {
         // requestId を防御側 OnDestroyed 待機 ID に流用
         return JsonUtility.ToJson(new OnlineUnitAttackDto
@@ -433,6 +441,7 @@ public class OnlineBattleActionPayload
             defenderExBaseAfter = defenderExBaseAfter,
             defenderDeployedBaseHpAfter = defenderDeployedBaseHpAfter,
             requestId = defenderOnDestroyedRequestId,
+            baseOnDestroyedRequestId = baseOnDestroyedRequestId,
             includeRedirectSnapshot = includeRedirectSnapshot,
             redirectInstanceId = redirectInstanceId,
             redirectHpAfter = redirectHpAfter,
@@ -716,6 +725,8 @@ public class OnlineUnitAttackDto
     public int defenderDeployedBaseHpAfter;
     /// <summary>防御側 OnDestroyed 待機 requestId（0=なし）。</summary>
     public int requestId;
+    /// <summary>配備ベース破壊時の OnDestroyed 待機 requestId（0=なし）。</summary>
+    public int baseOnDestroyedRequestId;
     public bool includeRedirectSnapshot;
     public int redirectInstanceId;
     public int redirectHpAfter;
@@ -928,6 +939,8 @@ public class OnlineShieldAttackDto
     public bool shieldBreakSimultaneousReveal;
     public int defenderDeployedBaseHpAfter;
     public bool includeDefenderAreaSnapshot;
+    /// <summary>配備ベース破壊時の OnDestroyed 待機 requestId（0=なし）。</summary>
+    public int baseOnDestroyedRequestId;
 }
 
 /// <summary>ShieldBreakComplete 専用 lean payload。</summary>

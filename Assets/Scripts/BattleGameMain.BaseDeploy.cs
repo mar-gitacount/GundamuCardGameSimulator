@@ -60,6 +60,24 @@ public partial class BattleGameMain
         return side == Gundam2024RuleScript.PlayerSide.Player ? cardGameRule : enemyCardGameRule;
     }
 
+    private bool IsLivingDeployedBaseCard(CardController baseCard)
+    {
+        if (baseCard == null
+            || baseCard.Data == null
+            || baseCard.Data.type != Type.Base
+            || baseCard.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        if (!baseCard.gameObject.activeInHierarchy)
+        {
+            return false;
+        }
+
+        return !unitsPendingSendToTrash.Contains(baseCard);
+    }
+
     private CardController GetDeployedBaseForRuleSide(Gundam2024RuleScript.PlayerSide side)
     {
         CardGameRule rule = GetCardRuleForRuleSide(side);
@@ -68,7 +86,7 @@ public partial class BattleGameMain
             return null;
         }
 
-        if (rule.DeployedBase != null)
+        if (IsLivingDeployedBaseCard(rule.DeployedBase))
         {
             return rule.DeployedBase;
         }
@@ -81,7 +99,7 @@ public partial class BattleGameMain
         for (int i = 0; i < rule.BaseSlotContent.childCount; i++)
         {
             CardController occupant = rule.BaseSlotContent.GetChild(i).GetComponent<CardController>();
-            if (occupant != null && occupant.Data != null && occupant.Data.type == Type.Base && occupant.CurrentHp > 0)
+            if (IsLivingDeployedBaseCard(occupant))
             {
                 return occupant;
             }
@@ -94,6 +112,30 @@ public partial class BattleGameMain
     {
         CardController baseCard = GetDeployedBaseForRuleSide(side);
         return baseCard != null && baseCard.Data != null && baseCard.CurrentHp > 0;
+    }
+
+    /// <summary>シールドエリアの EX ベースが残っている。</summary>
+    private bool HasOwnerExBasePoints(PlayerType ownerType)
+    {
+        if (gundamRule == null)
+        {
+            return false;
+        }
+
+        Gundam2024RuleScript.PlayerState state = ownerType == PlayerType.Player
+            ? gundamRule.Player
+            : gundamRule.Enemy;
+        return state != null && state.exBase > 0;
+    }
+
+    /// <summary>
+    /// 「味方のベースがある」発動条件用。配備ベースカードまたは EX ベース。
+    /// 色指定（compareOp=Equal）は評価側で配備ベースカードに限定する。
+    /// </summary>
+    private bool HasOwnerBaseOrExForActivation(PlayerType ownerType)
+    {
+        return HasActiveDeployedBaseForRuleSide(ToRuleSide(ownerType))
+            || HasOwnerExBasePoints(ownerType);
     }
 
     private bool IsCardInBaseSlot(CardController card)
@@ -294,7 +336,8 @@ public partial class BattleGameMain
         }
 
         EffectActivationContext ctx = BuildActivationContext(ownerType, null);
-        int reduction = 0;
+        int costReduction = 0;
+        int levelReduction = 0;
         for (int i = 0; i < data.timedEffects.Count; i++)
         {
             TimedEffectData timed = data.timedEffects[i];
@@ -312,20 +355,38 @@ public partial class BattleGameMain
             for (int j = 0; j < effects.Count; j++)
             {
                 EffectData effect = effects[j];
-                if (effect != null && effect.type == EffectType.ModifyTrashPrintedCostAndLevel)
+                if (effect == null || effect.type != EffectType.ModifyTrashPrintedCostAndLevel)
                 {
-                    reduction = Mathf.Max(reduction, Mathf.Max(0, effect.value));
+                    continue;
+                }
+
+                int reduction = Mathf.Max(0, effect.value);
+                if (effect.statTarget == EffectStatTarget.Cost)
+                {
+                    costReduction = Mathf.Max(costReduction, reduction);
+                }
+                else if (effect.statTarget == EffectStatTarget.Level)
+                {
+                    levelReduction = Mathf.Max(levelReduction, reduction);
+                }
+                else
+                {
+                    // 未指定 / Both / AP: レジェンド等の既存「印刷 Lv と Cost を同じ値だけ下げる」
+                    costReduction = Mathf.Max(costReduction, reduction);
+                    levelReduction = Mathf.Max(levelReduction, reduction);
                 }
             }
         }
 
-        if (reduction <= 0)
+        if (levelReduction > 0)
         {
-            return;
+            requiredLevel = Mathf.Max(0, requiredLevel - levelReduction);
         }
 
-        requiredLevel = Mathf.Max(0, requiredLevel - reduction);
-        cost = Mathf.Max(0, cost - reduction);
+        if (costReduction > 0)
+        {
+            cost = Mathf.Max(0, cost - costReduction);
+        }
     }
 
     private void BeginDeployBaseFromHand(CardController cardController, PlayerType ownerType, CardGameRule ownerRule)
@@ -1132,7 +1193,7 @@ public partial class BattleGameMain
             if (targetState != null && targetState.exBase > 0 && exDamage > 0)
             {
                 gundamRule.DamageExBaseOnly(targetSide, exDamage);
-                RefreshConditionalFieldSelfStatPassives();
+                RefreshConditionalBlockerAbilities();
                 Debug.Log($"[EffectDamage] Dealt {exDamage} to EX Base (now {targetState.exBase}).");
                 SyncResourceViewsFromRule(targetSide);
                 SyncBaseZoneHeaderDisplay(targetSide);
@@ -1196,6 +1257,7 @@ public partial class BattleGameMain
 
         SyncBaseZoneHeaderDisplay(side);
         SyncResourceViewsFromRule(side);
+        RefreshAllFieldOwnerTurnPassives();
     }
 
     /// <summary>トラッシュ非同期完了前に、ベース枠の見た目だけ先に消す。</summary>
@@ -1225,15 +1287,44 @@ public partial class BattleGameMain
             $"[EffectSync][ApplyDestroyDeployedBase] senderOwner:{senderDestroyedOwner} → localOwner:{localSide}");
     }
 
-    private void SendDeployedBaseToTrash(CardController baseCard, PlayerType ownerType, CardGameRule ownerRule)
+    private void SendDeployedBaseToTrash(
+        CardController baseCard,
+        PlayerType ownerType,
+        CardGameRule ownerRule,
+        bool resolveOnDestroyed = true)
     {
         if (baseCard == null)
         {
             return;
         }
 
-        ownerRule.ClearDeployedBaseCard();
-        SendCardToTrash(baseCard, ownerType);
+        Gundam2024RuleScript.PlayerSide side = ToRuleSide(ownerType);
+        // 配備ベース破壊後に EX が残っていると「ベースあり」扱いのままになるため、レイヤーごと消す。
+        if (gundamRule != null)
+        {
+            gundamRule.SetExBasePoints(side, 0);
+        }
+
+        if (ownerRule != null)
+        {
+            ownerRule.ClearDeployedBaseCard();
+            ownerRule.SetExBaseDisplay(0);
+        }
+
+        if (resolveOnDestroyed)
+        {
+            TryPrepareOnlineWaitForEnemyDeployedBaseOnDestroyed(baseCard, ownerType);
+            SendCardToTrash(baseCard, ownerType);
+        }
+        else
+        {
+            FinishSendCardToTrash(baseCard, ownerType);
+        }
+
+        SyncBaseZoneHeaderDisplay(side);
+        SyncResourceViewsFromRule(side);
+        // 端白星等：トラッシュ完了を待たず《ブロッカー》を落とす。
+        RefreshAllFieldOwnerTurnPassives();
     }
 
     private bool TryApplyEffectDamageToDeployedBase(
@@ -1396,7 +1487,7 @@ public partial class BattleGameMain
         }
 
         gundamRule.DamageExBaseOnly(targetSide, exDamage);
-        RefreshConditionalFieldSelfStatPassives();
+        RefreshConditionalBlockerAbilities();
         Debug.Log($"[EffectDamage] Dealt {exDamage} to EX Base (now {target.exBase}).");
         SyncResourceViewsFromRule(targetSide);
         SyncBaseZoneHeaderDisplay(targetSide);
@@ -1575,7 +1666,7 @@ public partial class BattleGameMain
             }
 
             gundamRule.DamageExBaseOnly(targetSide, exDamage);
-            RefreshConditionalFieldSelfStatPassives();
+            RefreshConditionalBlockerAbilities();
             Debug.Log($"[EffectDamage] Dealt {exDamage} to EX Base (now {target.exBase}).");
             destroyedShieldAreaCard = exBaseBefore > 0 && target.exBase <= 0;
             SyncResourceViewsFromRule(targetSide);
@@ -1757,6 +1848,7 @@ public partial class BattleGameMain
                 ArgamaAfterDamageStep queued = _argamaAfterDamageStep.Value;
                 queued.DestroyAfterPick = true;
                 _argamaAfterDamageStep = queued;
+                RefreshConditionalBlockerAbilities();
             }
             else
             {

@@ -51,8 +51,28 @@ MonoBehaviour:
     activationCost: 0
     oncePerTurn: 0
     observedUnitTriggerKind: -1
-  - timing: 15
-    activationConditions: []
+  - timing: 25
+    activationConditions:
+    - boardSide: -1
+      checkKind: 4
+      turnCheck: -1
+      feature: {fileID: 0}
+      featureId: 0
+      features: []
+      featureIds: 
+      minimumCount: 1
+      levelAggregate: 0
+      compareOp: 3
+      compareValue: 3
+      unitCountCompareOp: 0
+      unitCountThreshold: 0
+      pilotCardId: 0
+      trashCardId: 0
+      pilotLevelThreshold: 3
+      activationStatTarget: -1
+      observedCardType: 0
+      destroyedByOwnerRelation: 0
+      cardNameContains: 
     requireChainObservationContext: 0
     effectsName: RestEnemyHp3OrLess_SelectSingle_OnAllyPilotMountedLv3OrLess
     effects: []

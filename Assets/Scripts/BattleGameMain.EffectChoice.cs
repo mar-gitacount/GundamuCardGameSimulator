@@ -167,11 +167,30 @@ public partial class BattleGameMain
 
         if (effect.type == EffectType.AddFromTrashToHand)
         {
+            if (CollectAddFromTrashToHandCandidates(ownerType, effect).Count == 0)
+            {
+                Debug.Log(
+                    $"[ChooseOne] AddFromTrashToHand 候補なし。効果をスキップ "
+                    + $"(cardId:{sourceCard?.Data?.id})");
+                onDone?.Invoke();
+                return;
+            }
+
             ApplyAddFromTrashToHandEffect(
                 sourceCard,
                 ownerType,
                 effect,
-                () => TryExecuteBranchEffectChain(sourceCard, ownerType, effects, index + 1, onDone));
+                onComplete: () => TryExecuteBranchEffectChain(sourceCard, ownerType, effects, index + 1, onDone),
+                onSkipped: () =>
+                {
+                    if (effect.abortRemainingChainOnSkip)
+                    {
+                        onDone?.Invoke();
+                        return;
+                    }
+
+                    TryExecuteBranchEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+                });
             return;
         }
 
@@ -922,22 +941,34 @@ public partial class BattleGameMain
         CardController sourceCard,
         PlayerType ownerType,
         EffectData effect,
-        Action onComplete = null)
+        Action onComplete = null,
+        Action onSkipped = null)
     {
+        void FinishSkip()
+        {
+            if (onSkipped != null)
+            {
+                onSkipped.Invoke();
+                return;
+            }
+
+            onComplete?.Invoke();
+        }
+
         CardGameRule trashRule = ResolveTrashRuleForEffect(ownerType, effect);
         PlayerType trashOwner = effect != null && effect.target == TargetType.EnemyPlayer
             ? (ownerType == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player)
             : ownerType;
         if (trashRule == null || effect == null)
         {
-            onComplete?.Invoke();
+            FinishSkip();
             return;
         }
 
         List<TrashExileCandidate> candidates = CollectTrashExileCandidates(trashRule, effect);
         if (candidates.Count == 0)
         {
-            onComplete?.Invoke();
+            FinishSkip();
             return;
         }
 

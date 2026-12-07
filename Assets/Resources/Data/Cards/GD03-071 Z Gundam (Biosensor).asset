@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000331
   gcgOfficialId: GD03-071
-  cardName: Z Gundam (Biosensor)
+  cardName: Ζガンダム（バイオセンサー起動時）
   cost: 5
   level: 7
   power: 5

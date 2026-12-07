@@ -37,7 +37,7 @@ public partial class BattleGameMain
             return;
         }
 
-        List<CardController> watchers = CollectOwnerBattleUnitsWithAllyPilotMountWatch(ownerType);
+        List<CardController> watchers = CollectOwnerCardsWithAllyPilotMountWatch(ownerType);
         if (watchers.Count == 0)
         {
             onComplete?.Invoke();
@@ -52,9 +52,23 @@ public partial class BattleGameMain
         RunAllyPilotMountWatchUnits(ownerType, mountHostUnit, mountedPilot, watchers, 0, onComplete);
     }
 
-    private List<CardController> CollectOwnerBattleUnitsWithAllyPilotMountWatch(PlayerType ownerType)
+    /// <summary>
+    /// 味方パイロットセット監視。配備ベース（GD03-124 リボーコロニー等）とバトルゾーンの両方を見る。
+    /// </summary>
+    private List<CardController> CollectOwnerCardsWithAllyPilotMountWatch(PlayerType ownerType)
     {
         List<CardController> result = new List<CardController>();
+
+        CardController baseCard = GetDeployedBaseForRuleSide(ToRuleSide(ownerType));
+        if (baseCard != null
+            && baseCard.Data != null
+            && IsCardInBaseSlot(baseCard)
+            && baseCard.CurrentHp > 0
+            && CardHasAllyPilotMountWatch(baseCard))
+        {
+            result.Add(baseCard);
+        }
+
         List<CardController> zone = ownerType == PlayerType.Player
             ? playerBattleZoneCards
             : enemyBattleZoneCards;
@@ -71,22 +85,31 @@ public partial class BattleGameMain
                 continue;
             }
 
-            if (unit.Data.timedEffects == null)
+            if (CardHasAllyPilotMountWatch(unit))
             {
-                continue;
-            }
-
-            for (int t = 0; t < unit.Data.timedEffects.Count; t++)
-            {
-                if (unit.Data.timedEffects[t].IsOnAllyPilotMountedResolutionBlock())
-                {
-                    result.Add(unit);
-                    break;
-                }
+                result.Add(unit);
             }
         }
 
         return result;
+    }
+
+    private static bool CardHasAllyPilotMountWatch(CardController card)
+    {
+        if (card?.Data?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int t = 0; t < card.Data.timedEffects.Count; t++)
+        {
+            if (card.Data.timedEffects[t].IsOnAllyPilotMountedResolutionBlock())
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private EffectActivationContext BuildAllyPilotMountActivationContext(
@@ -110,7 +133,7 @@ public partial class BattleGameMain
             opponentTrashCardIds: enemyCardGameRule.GetTrashCardIds(),
             priorChainDealtDamage: GetEffectChainDealtDamage(),
             ownerActivatedSpecialMoveCommandThisTurn: HasOwnerActivatedSpecialMoveCommandThisTurn(ownerType),
-            ownerHasDeployedBase: HasActiveDeployedBaseForRuleSide(ToRuleSide(ownerType)),
+            ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType));
     }
 

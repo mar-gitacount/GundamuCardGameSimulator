@@ -14,13 +14,15 @@ public partial class BattleGameMain
         CardController deployedUnit,
         Action onComplete = null)
     {
-        if (ShouldSkipAutomaticEffectsInTestPlay())
+        if (deployedUnit == null || deployedUnit.Data == null || !deployedUnit.Data.IsUnitLike())
         {
             onComplete?.Invoke();
             return;
         }
 
-        if (deployedUnit == null || deployedUnit.Data == null || !deployedUnit.Data.IsUnitLike())
+        RecordOwnerUnitDeployedThisTurn(ownerType, deployedUnit);
+
+        if (ShouldSkipAutomaticEffectsInTestPlay())
         {
             onComplete?.Invoke();
             return;

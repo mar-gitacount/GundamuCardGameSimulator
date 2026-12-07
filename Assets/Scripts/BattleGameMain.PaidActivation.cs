@@ -632,6 +632,20 @@ public partial class BattleGameMain
             return false;
         }
 
+        // 相手ユニットとバトル中の味方を選ぶ【アクション】（GD03-102 特権階級等）
+        if (TimedRequiresBattlingEnemyUnitSelect(timed)
+            && !CanActivateOnActionBattlingEnemyUnitSelect(side, source, timed))
+        {
+            return false;
+        }
+
+        // 味方ブロッカーとバトル中の相手を選ぶ【アクション】（GD02-118 仇討ちの決意等）
+        if (TimedRequiresBattlingFriendlyBlockerSelect(timed)
+            && !CanActivateOnActionBattlingFriendlyBlockerSelect(side, source, timed))
+        {
+            return false;
+        }
+
         // ST07-013 武力介入：相手の攻撃アクション中かつ REST〔CB〕がいるときのみ
         if (IsOnActionAttackTargetRedirectCard(source?.Data) && !CanPlayAttackTargetRedirectCommandNow(side, source))
         {
@@ -680,7 +694,9 @@ public partial class BattleGameMain
             return false;
         }
 
+        // 場の起動／手札コマンドとも、必須の単体選択対象が無いときは起動不可
         if (IsOnActionActivatedFromField(source, side)
+            || source.Data.IsCommand()
             || source.Data.id == PoorlyPlannedOffensiveCardId)
         {
             IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
@@ -727,6 +743,117 @@ public partial class BattleGameMain
         int requiredLevel = IsOnActionActivatedFromField(source, side) ? 0 : source.CurrentLevel;
         return gundamRule != null
             && gundamRule.CanPlayCardWithAnyEx(ToRuleSide(side), requiredLevel, cost);
+    }
+
+    /// <summary>味方ブロッカーとバトル中の相手ユニットを選ぶ効果があるか（GD02-118 等）。</summary>
+    private static bool TimedRequiresBattlingFriendlyBlockerSelect(TimedEffectData timed)
+    {
+        IReadOnlyList<EffectData> resolved = timed?.GetResolvedEffects();
+        if (resolved == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            if (resolved[i] != null && resolved[i].requireTargetBattlingFriendlyBlocker)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>味方ブロッカーとユニットバトル中で、他条件も満たす選択対象が1体以上いるか。</summary>
+    private bool CanActivateOnActionBattlingFriendlyBlockerSelect(
+        PlayerType side,
+        CardController source,
+        TimedEffectData timed)
+    {
+        CardController attacking = _actionStepSession != null
+            ? _actionStepSession.AttackingUnit
+            : attackFlowAttackerUnit;
+        PrepareOnActionCombatContextForUi(attacking);
+
+        IReadOnlyList<EffectData> resolved = timed != null ? timed.GetResolvedEffects() : null;
+        if (resolved == null || resolved.Count == 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null || !effect.requireTargetBattlingFriendlyBlocker)
+            {
+                continue;
+            }
+
+            if (ResolveSelectableEffectTargets(source, side, effect).Count > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>相手ユニットとバトル中のユニットを選ぶ効果があるか（特権階級等）。</summary>
+    private static bool TimedRequiresBattlingEnemyUnitSelect(TimedEffectData timed)
+    {
+        IReadOnlyList<EffectData> resolved = timed?.GetResolvedEffects();
+        if (resolved == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            if (resolved[i] != null
+                && (resolved[i].requireTargetBattlingEnemyUnit
+                    || resolved[i].requireTargetBattlingSourceUnit))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>相手ユニットとバトル中で、他条件も満たす選択対象が1体以上いるか。</summary>
+    private bool CanActivateOnActionBattlingEnemyUnitSelect(
+        PlayerType side,
+        CardController source,
+        TimedEffectData timed)
+    {
+        CardController attacking = _actionStepSession != null
+            ? _actionStepSession.AttackingUnit
+            : attackFlowAttackerUnit;
+        PrepareOnActionCombatContextForUi(attacking);
+
+        IReadOnlyList<EffectData> resolved = timed != null ? timed.GetResolvedEffects() : null;
+        if (resolved == null || resolved.Count == 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null
+                || (!effect.requireTargetBattlingEnemyUnit && !effect.requireTargetBattlingSourceUnit))
+            {
+                continue;
+            }
+
+            if (ResolveSelectableEffectTargets(source, side, effect).Count > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>GD06-112: 味方〔エゥーゴ〕とユニットバトル中の相手が1体以上いるか。</summary>
@@ -971,9 +1098,40 @@ public partial class BattleGameMain
             return false;
         }
 
-        // 手札コマンドは【アクション】と同じく対象不足を事前ゲートしない。
-        // 場のユニット起動【メイン】と PoorlyPlanned だけ候補を事前確認する。
+        // 手札コマンドは原則として対象不足を事前ゲートしない。
+        // 「選んでそうしたなら」の必須対象（abortRemainingChainOnSkip）と
+        // 場のユニット起動【メイン】／PoorlyPlanned だけ候補を事前確認する。
         bool isHandCommand = source.Data != null && source.Data.IsCommand();
+        IReadOnlyList<EffectData> resolvedOnMainForGate = timed.GetResolvedEffects();
+        if (isHandCommand)
+        {
+            for (int i = 0; i < resolvedOnMainForGate.Count; i++)
+            {
+                EffectData requiredPick = resolvedOnMainForGate[i];
+                if (requiredPick == null
+                    || !requiredPick.abortRemainingChainOnSkip
+                    || requiredPick.optionalPlayerConfirm
+                    || !EffectRequiresManualUnitSelection(requiredPick))
+                {
+                    continue;
+                }
+
+                if (requiredPick.HasEffectActivationConditions()
+                    && !EffectActivationEvaluator.AreAllConditionsMet(
+                        requiredPick.effectActivationConditions,
+                        activationContext))
+                {
+                    continue;
+                }
+
+                List<CardController> requiredSelectable = ResolveSelectableEffectTargets(source, side, requiredPick);
+                if (requiredSelectable.Count < requiredPick.GetSelectMinCount())
+                {
+                    return false;
+                }
+            }
+        }
+
         if ((!IsOnMainActivatedFromHand(source, side) && !isHandCommand)
             || source.Data.id == PoorlyPlannedOffensiveCardId)
         {

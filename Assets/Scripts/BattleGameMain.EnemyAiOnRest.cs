@@ -327,7 +327,7 @@ public partial class BattleGameMain
                 continue;
             }
 
-            if (unit.AttackFlgState != AttackFlg.True)
+            if (!CanUnitDeclareAttackNow(unit))
             {
                 continue;
             }
@@ -461,7 +461,7 @@ public partial class BattleGameMain
                 continue;
             }
 
-            if (unit.AttackFlgState != AttackFlg.True)
+            if (!CanUnitDeclareAttackNow(unit))
             {
                 continue;
             }

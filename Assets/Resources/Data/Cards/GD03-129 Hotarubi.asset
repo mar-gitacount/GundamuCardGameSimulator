@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: 1000385
   gcgOfficialId: GD03-129
-  cardName: Hotarubi
+  cardName: "ホタルビ"
   cost: 1
   level: 4
   power: 0
@@ -32,7 +32,7 @@ MonoBehaviour:
   filterType: 0
   color: 6
   type: 3
-  battleZones: 0
+  battleZones: 1
   attackFlg: 0
   timedEffects:
   - timing: 5
@@ -51,6 +51,14 @@ MonoBehaviour:
     activationCost: 0
     oncePerTurn: 0
     observedUnitTriggerKind: -1
+  - timing: 37
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: OptionalRestSelf_ThenMillTop1_SelfDeck
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: e8b1c2d3f4a54607b9c0d1e2f3a4b5c6, type: 2}
   - {fileID: 11400000, guid: 5a47f8b7e2c445e4b40e8767fd088d44, type: 2}
@@ -64,7 +72,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

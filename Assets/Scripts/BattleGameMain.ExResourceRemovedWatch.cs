@@ -286,7 +286,7 @@ public partial class BattleGameMain
             opponentTrashCardIds: enemyCardGameRule.GetTrashCardIds(),
             priorChainDealtDamage: GetEffectChainDealtDamage(),
             ownerActivatedSpecialMoveCommandThisTurn: HasOwnerActivatedSpecialMoveCommandThisTurn(ownerType),
-            ownerHasDeployedBase: HasActiveDeployedBaseForRuleSide(ToRuleSide(ownerType)),
+            ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             ownerTotalLevel: ownerState != null ? ownerState.TotalLevel : -1,
             ownerExResource: ownerState != null ? ownerState.exResource : -1,
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType));

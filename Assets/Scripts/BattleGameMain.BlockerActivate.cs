@@ -85,7 +85,13 @@ public partial class BattleGameMain
 
     private static bool TryApplyActivateToUnit(CardController unit, bool grantAttack = true)
     {
-        if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
+        if (unit == null || unit.Data == null || unit.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        bool isBase = unit.Data.type == Type.Base;
+        if (!unit.Data.IsUnitLike() && !isBase)
         {
             return false;
         }
@@ -95,8 +101,17 @@ public partial class BattleGameMain
             return false;
         }
 
+        if (unit.Data.cannotBecomeActive)
+        {
+            return false;
+        }
+
         unit.SetUnitRestVisual(false);
-        unit.SetAttackFlg(grantAttack ? AttackFlg.True : AttackFlg.False);
+        if (unit.Data.IsUnitLike())
+        {
+            unit.SetAttackFlg(grantAttack ? AttackFlg.True : AttackFlg.False);
+        }
+
         return true;
     }
 
@@ -117,11 +132,18 @@ public partial class BattleGameMain
             return false;
         }
 
-        return TryApplyActivateToUnit(target, grantAttack);
+        if (!TryApplyActivateToUnit(target, grantAttack))
+        {
+            return false;
+        }
+
+        NotifyUnitActivatedByEffectIfNeeded(target);
+        return true;
     }
 
     private void ApplyActivateEffect(EffectData effect, PlayerType ownerType, List<CardController> targets)
     {
+        _lastActivateAppliedCount = 0;
         // 後続の UsePriorChainPickedTarget は「実際に ACTIVE になったユニット」だけを参照する。
         // 既に ACTIVE の場合、直前の別効果で選んだ対象を誤って引き継がない。
         ClearEffectChainLastPickedTargets();
@@ -166,6 +188,7 @@ public partial class BattleGameMain
             }
         }
 
+        _lastActivateAppliedCount = applied;
         if (applied > 0)
         {
             SetEffectChainLastPickedTargets(activated);
@@ -389,7 +412,48 @@ public partial class BattleGameMain
         return applied > 0;
     }
 
-    private bool TryApplyBattleDamageImmunityFromLowApEnemyMarker(EffectData effect, List<CardController> targets)
+    /// <summary>UntilEndOfTurn の《ブロッカー》付与（GD03-118 等）。</summary>
+    private bool TryApplyGrantBlockerUntilEndOfTurn(EffectData effect, List<CardController> targets)
+    {
+        if (effect == null || effect.type != EffectType.GrantBlockerUntilEndOfTurn || targets == null || targets.Count == 0)
+        {
+            return false;
+        }
+
+        if (effect.duration != EffectDuration.UntilEndOfTurn
+            && effect.duration != EffectDuration.UntilEndOfBattle)
+        {
+            return false;
+        }
+
+        int limit = effect.value > 0 ? effect.value : targets.Count;
+        int applied = 0;
+        for (int i = 0; i < targets.Count && applied < limit; i++)
+        {
+            CardController unit = targets[i];
+            if (unit != null && unit.Data != null && unit.Data.IsPilot())
+            {
+                unit = ResolveEffectSourceBattleHost(unit) ?? unit;
+            }
+
+            if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
+            {
+                continue;
+            }
+
+            unit.GrantBlockerUntilEndOfTurn();
+            applied++;
+            Debug.Log(
+                $"[GrantBlocker] UntilEndOfTurn 付与: {unit.Data.cardName}(id:{unit.Data.id})");
+        }
+
+        return applied > 0;
+    }
+
+    private bool TryApplyBattleDamageImmunityFromLowApEnemyMarker(
+        EffectData effect,
+        List<CardController> targets,
+        PlayerType ownerType = PlayerType.Player)
     {
         if (effect == null
             || effect.type != EffectType.BattleDamageImmunityFromLowApEnemy
@@ -406,6 +470,7 @@ public partial class BattleGameMain
             return false;
         }
 
+        int threshold = ResolveBattleDamageImmunityEnemyApThreshold(effect, ownerType);
         int applied = 0;
         for (int i = 0; i < targets.Count; i++)
         {
@@ -429,13 +494,37 @@ public partial class BattleGameMain
                 unit.AddBattleDamageImmunityUntilEndOfBattleGrant(effect);
             }
 
+            unit.GrantBattleDamageImmunityFromEnemyAp(
+                threshold,
+                untilEndOfBattle: effect.duration == EffectDuration.UntilEndOfBattle);
+
             applied++;
             Debug.Log(
                 $"[BattleDamageImmunity] {effect.duration} 付与: {unit.Data.cardName}(id:{unit.Data.id}) "
-                + $"value:{effect.value} stat:{effect.statTarget}");
+                + $"value:{effect.value} resolved:{threshold} stat:{effect.statTarget}");
         }
 
         return applied > 0;
+    }
+
+    /// <summary>GD03-115 等。オーナー Lv が閾値以上なら代替 AP 上限を使う。</summary>
+    private int ResolveBattleDamageImmunityEnemyApThreshold(EffectData effect, PlayerType ownerType)
+    {
+        int threshold = effect != null && effect.value > 0 ? effect.value : 2;
+        if (effect == null
+            || effect.ownerTotalLevelForAlternateValue <= 0
+            || effect.alternateValueIfOwnerTotalLevelAtLeast <= 0)
+        {
+            return threshold;
+        }
+
+        EffectActivationContext ctx = BuildActivationContext(ownerType, null);
+        if (ctx != null && ctx.OwnerTotalLevel >= effect.ownerTotalLevelForAlternateValue)
+        {
+            return effect.alternateValueIfOwnerTotalLevelAtLeast;
+        }
+
+        return threshold;
     }
 
     private void ClearBattleDamageImmunityUntilEndOfTurnGrantsForAllInPlayUnits()
@@ -2082,6 +2171,42 @@ public partial class BattleGameMain
         {
             CardController unit = targets[i];
             if (unit == null || !unit.IsRestState)
+            {
+                targets.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>ACTIVE 限定効果用。REST のユニットを候補から外す。</summary>
+    private static void FilterOutRestedUnits(List<CardController> targets)
+    {
+        if (targets == null)
+        {
+            return;
+        }
+
+        for (int i = targets.Count - 1; i >= 0; i--)
+        {
+            CardController unit = targets[i];
+            if (unit == null || unit.IsRestState)
+            {
+                targets.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>アドバルーン等：アクティブにできないユニットを Activate 候補から外す。</summary>
+    private static void FilterOutCannotBecomeActiveUnits(List<CardController> targets)
+    {
+        if (targets == null || targets.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = targets.Count - 1; i >= 0; i--)
+        {
+            CardController unit = targets[i];
+            if (unit != null && unit.Data != null && unit.Data.cannotBecomeActive)
             {
                 targets.RemoveAt(i);
             }

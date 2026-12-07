@@ -609,7 +609,7 @@
         {
             "id": 102,
             "pilotKey": "Sergei_Smirnov",
-            "displayName": "Sergei Smirnov",
+            "displayName": "セルゲイ・スミルノフ",
             "description": ""
         },
         {
@@ -952,6 +952,30 @@
             "id": 159,
             "pilotKey": "Esmeralda_Zubin",
             "displayName": "エメラルダ・ズービン",
+            "description": ""
+        },
+        {
+            "id": 160,
+            "pilotKey": "Allenby_Beardsley",
+            "displayName": "アレンビー・ビアズリー",
+            "description": ""
+        },
+        {
+            "id": 161,
+            "pilotKey": "Fram_Nara",
+            "displayName": "フラム・ナラ",
+            "description": ""
+        },
+        {
+            "id": 162,
+            "pilotKey": "Cima_Garahau",
+            "displayName": "シーマ・ガラハウ",
+            "description": ""
+        },
+        {
+            "id": 163,
+            "pilotKey": "Norris_Packard",
+            "displayName": "ノリス・パッカード",
             "description": ""
         }
     ]

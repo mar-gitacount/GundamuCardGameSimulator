@@ -58,6 +58,37 @@ public static class CardFeatureExtensions
         return false;
     }
 
+    /// <summary>指定 Feature をすべて持つか（AND）。空リストは false。</summary>
+    public static bool HasAllFeatures(this CardData card, IReadOnlyList<CardFeatureData> features)
+    {
+        if (card == null || features == null || features.Count == 0)
+        {
+            return false;
+        }
+
+        card.EnsureFeaturesResolved();
+
+        bool anyRequired = false;
+        for (int i = 0; i < features.Count; i++)
+        {
+            CardFeatureData required = features[i];
+            if (required == null)
+            {
+                continue;
+            }
+
+            anyRequired = true;
+            if (!card.HasFeature(required)
+                && !card.HasFeatureId(required.id)
+                && !card.HasFeatureKey(required.featureKey))
+            {
+                return false;
+            }
+        }
+
+        return anyRequired;
+    }
+
     public static bool HasFeatureId(this CardData card, int featureId)
     {
         if (card == null || featureId <= 0)

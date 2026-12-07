@@ -473,6 +473,18 @@ public partial class BattleGameMain
             + $"by cardId:{sourceCard?.Data?.id}");
     }
 
+    /// <summary>
+    /// 【起動・メイン】の「トラッシュから指定枚数を除外する」コスト。
+    /// 起動後はスキップせず、正確な枚数を除外する（GD03-015 バウンド・ドック等）。
+    /// </summary>
+    private bool IsOnMainExactTrashExileCost(EffectData effect)
+    {
+        return effect != null
+            && effect.requireExactExileCount
+            && effect.abortRemainingChainOnSkip
+            && _activeOnMainPaidBlock.Timed != null;
+    }
+
     private void ApplyExileFromTrashAuto(
         CardGameRule trashRule,
         List<TrashExileCandidate> candidates,
@@ -619,7 +631,9 @@ public partial class BattleGameMain
         }
 
         string filterLabel = FormatExileFromTrashFilterLabel(effect);
-        bool forbidSkip = effect != null && effect.opponentChoosesTarget;
+        // 相手選択、または【起動・メイン】の正確枚数除外コスト（バウンド・ドック等）はスキップ不可
+        bool forbidSkip = effect != null
+            && (effect.opponentChoosesTarget || IsOnMainExactTrashExileCost(effect));
         DestroyActiveOnActionPopupIfAny();
         GameObject root = new GameObject(
             "ExileFromTrashSelect",
@@ -844,7 +858,8 @@ public partial class BattleGameMain
                 exiled++;
             }
 
-            if (exiled <= 0)
+            if (exiled <= 0
+                || (effect != null && effect.requireExactExileCount && exiled < pickCount))
             {
                 (onSkipped ?? onComplete)?.Invoke();
                 yield break;

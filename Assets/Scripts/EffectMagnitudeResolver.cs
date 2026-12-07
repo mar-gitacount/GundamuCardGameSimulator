@@ -69,6 +69,10 @@ public static class EffectMagnitudeResolver
                 return CountNonNullCards(zone);
             case EffectValueCountKind.AliveWhiteBlockerUnits:
                 return CountAliveWhiteBlockerUnits(zone, effect, sourceCard);
+            case EffectValueCountKind.DistinctTrashPilotOrCommandNamesWithFeature:
+                return CountDistinctTrashPilotOrCommandNamesWithFeature(effect, ctx);
+            case EffectValueCountKind.TrashUnitCardsWithFeature:
+                return CountTrashUnitCardsWithFeature(effect, ctx);
             case EffectValueCountKind.AliveUnits:
             default:
                 return CountAliveUnits(zone, effect, sourceCard, requireValueCountFeature: true);
@@ -227,7 +231,7 @@ public static class EffectMagnitudeResolver
     /// <summary>
     /// オーナーの生存ユニットのうち、valueCountFeature を持ちリンク中のものが1体以上いるか。
     /// </summary>
-    private static bool OwnerHasLinkedUnitWithValueCountFeature(EffectData effect, EffectActivationContext ctx)
+    public static bool OwnerHasLinkedUnitWithValueCountFeature(EffectData effect, EffectActivationContext ctx)
     {
         if (effect == null || ctx == null)
         {
@@ -256,7 +260,9 @@ public static class EffectMagnitudeResolver
                 continue;
             }
 
-            if (!unit.Data.HasFeature(feature) && !unit.Data.HasFeatureId(feature.id))
+            if (!unit.HasFeatureId(feature.id)
+                && !unit.Data.HasFeature(feature)
+                && !unit.Data.HasFeatureId(feature.id))
             {
                 continue;
             }
@@ -268,6 +274,105 @@ public static class EffectMagnitudeResolver
         }
 
         return false;
+    }
+
+    /// <summary>トラッシュの〔特徴〕ユニットカード枚数（パイロット／コマンドは含めない）。</summary>
+    private static int CountTrashUnitCardsWithFeature(EffectData effect, EffectActivationContext ctx)
+    {
+        if (effect == null || ctx == null || !HasValueCountFeatureFilter(effect))
+        {
+            return 0;
+        }
+
+        List<CardFeatureData> features = CollectValueCountFeatures(effect);
+        if (features.Count == 0)
+        {
+            return 0;
+        }
+
+        IReadOnlyList<int> trashIds = ResolveTrashIds(ctx, effect.valueCountBoardSide);
+        return TrashCardQuery.CountUnitCardsWithAnyFeature(trashIds, features);
+    }
+
+    private static int CountDistinctTrashPilotOrCommandNamesWithFeature(
+        EffectData effect,
+        EffectActivationContext ctx)
+    {
+        if (effect == null || ctx == null || !HasValueCountFeatureFilter(effect))
+        {
+            return 0;
+        }
+
+        List<CardFeatureData> features = CollectValueCountFeatures(effect);
+        if (features.Count == 0)
+        {
+            return 0;
+        }
+
+        IReadOnlyList<int> trashIds = ResolveTrashIds(ctx, effect.valueCountBoardSide);
+        return TrashCardQuery.CountDistinctPilotOrCommandNamesWithFeature(trashIds, features);
+    }
+
+    private static List<CardFeatureData> CollectValueCountFeatures(EffectData effect)
+    {
+        var result = new List<CardFeatureData>(2);
+        if (effect == null)
+        {
+            return result;
+        }
+
+        void TryAdd(CardFeatureData feature)
+        {
+            if (feature == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < result.Count; i++)
+            {
+                if (result[i] != null && result[i].id == feature.id)
+                {
+                    return;
+                }
+            }
+
+            result.Add(feature);
+        }
+
+        TryAdd(effect.valueCountFeature);
+        if (effect.valueCountFeatureId > 0)
+        {
+            CardFeatureRegistry.EnsureLoaded();
+            TryAdd(CardFeatureRegistry.GetById(effect.valueCountFeatureId));
+        }
+
+        if (effect.valueCountFeatureIds != null)
+        {
+            CardFeatureRegistry.EnsureLoaded();
+            for (int i = 0; i < effect.valueCountFeatureIds.Length; i++)
+            {
+                int id = effect.valueCountFeatureIds[i];
+                if (id > 0)
+                {
+                    TryAdd(CardFeatureRegistry.GetById(id));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<int> ResolveTrashIds(EffectActivationContext ctx, EffectBoardSide side)
+    {
+        bool ownerIsPlayer = ctx.OwnerType == BattleGameMain.PlayerType.Player;
+        switch (side)
+        {
+            case EffectBoardSide.OpponentTrash:
+                return ownerIsPlayer ? ctx.OpponentTrashCardIds : ctx.OwnerTrashCardIds;
+            case EffectBoardSide.OwnerTrash:
+            default:
+                return ownerIsPlayer ? ctx.OwnerTrashCardIds : ctx.OpponentTrashCardIds;
+        }
     }
 
     private static CardFeatureData ResolveValueCountFeature(EffectData effect)

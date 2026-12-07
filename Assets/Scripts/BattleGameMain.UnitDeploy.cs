@@ -2991,23 +2991,24 @@ public partial class BattleGameMain
             onResolved?.Invoke();
         }
 
+        void AfterTheOWatch()
+        {
+            if (TryOpenOnAttackAllyGrantAttackFlagSelection(attacker, attackerOwner, AfterAllyGrantAttackFlag))
+            {
+                return;
+            }
+
+            AfterAllyGrantAttackFlag();
+        }
+
         void AfterPreCombatOnAttackChain()
         {
-            NotifyAllyUnitAttack(attackerOwner, attacker, () =>
-            {
-                if (TryOpenOnAttackAllyGrantAttackFlagSelection(attacker, attackerOwner, AfterAllyGrantAttackFlag))
-                {
-                    return;
-                }
-
-                AfterAllyGrantAttackFlag();
-            });
+            NotifyAllyUnitAttack(attackerOwner, attacker, AfterTheOWatch);
         }
 
         if (_onAttackPreCombatCompletedAttacker == attacker)
         {
-            AfterAllyGrantAttackFlag();
-            // 同期/onResolved 済み、または UI 表示中。呼び出し元は 8116 以降に進まない。
+            NotifyAllyUnitAttack(attackerOwner, attacker, AfterTheOWatch);
             return true;
         }
 

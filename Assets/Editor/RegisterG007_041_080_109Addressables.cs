@@ -16,7 +16,16 @@ public static class RegisterG007_041_080_109Addressables
     {
         "Data/Images/G007-041_Bolt Gundam",
         "Data/Images/G007-080_Dragon Gundam",
-        "Data/Images/G007-109_Power of the People"
+        "Data/Images/G007-109_Power of the People",
+        "Data/Images/G007-038_Noble Gundam (Berserker Mode)",
+        "Data/Images/G007-058_Gerbera Tetra",
+        "Data/Images/G007-042_Gundam Virsago Chest Break",
+        "Data/Images/G007-019_Gouf Custom",
+        "Data/Images/G007-097_Norris Packard",
+        "Data/Images/G007-087_Hurricane Gundam",
+        "Data/Images/G007-086_Shining Gundam",
+        "Data/Images/G007-103_Cima Garahau",
+        "Data/Images/G007-099_Allenby Beardsley"
     };
 
     [MenuItem("Tools/Cards/Register G007-041 080 109 Images to Addressables")]
