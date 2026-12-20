@@ -523,6 +523,18 @@
             "description": ""
         },
         {
+            "id": 88,
+            "featureKey": "The_08th_MS_Team",
+            "displayName": "第08MS小隊",
+            "description": ""
+        },
+        {
+            "id": 89,
+            "featureKey": "A_Laws",
+            "displayName": "A-Laws",
+            "description": ""
+        },
+        {
             "id": 10000,
             "featureKey": "test",
             "displayName": "test",

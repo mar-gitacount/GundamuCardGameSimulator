@@ -86,7 +86,9 @@ public partial class BattleGameMain
 
         return IsDeferredOnMainDestroyCost(timed)
             || IsDeferredOnMainRestAllyCost(timed)
-            || (side != PlayerType.Enemy && effects[0].type == EffectType.ExileFromTrash);
+            || (side != PlayerType.Enemy
+                && (effects[0].type == EffectType.ExileFromTrash
+                    || effects[0].type == EffectType.ReturnFromTrashToDeckAndShuffle));
     }
 
     /// <summary>
@@ -689,7 +691,7 @@ public partial class BattleGameMain
             return false;
         }
 
-        if (TimedStartsWithRestSelf(timed) && source.IsRestState)
+        if (IsRestSelfBlockedByCurrentState(source, timed))
         {
             return false;
         }
@@ -715,10 +717,22 @@ public partial class BattleGameMain
                     continue;
                 }
 
-                // ST12-011 は CanActivateMilliardo で可否判定済み。汎用 AttackedTargetOnly ゲートは使わない
+                // 発動条件つきの後続選択は、先行効果のあとで対象が決まる
+                // （GD07-122：AP-3 のあと、条件を満たせば AP0 を破壊）。
+                // いま候補が無くても【アクション】自体は出せる。
+                if (i > startIndex && effectData.HasEffectActivationConditions())
+                {
+                    continue;
+                }
+
+                // ST12-011 は CanActivateMilliardo で可否判定済み。汎用 AttackedTargetOnly ゲートは使わない。
+                // selectionMode 0 は JSON 既定値でもある。自分へのドロー等は攻撃対象がいなくても【アクション】可。
+                // 攻撃対象限定の事前ゲートは、相手ユニットを狙う効果だけにかける（ダークネスフィンガー等）。
+                bool attackedTargetNeedsEnemyUnit = effectData.selectionMode.IsAttackedTargetOnlyMode()
+                    && effectData.target.IsOpponentUnitTarget();
                 bool needsTargetGate = source?.Data?.id != 1000664
                     && source?.Data?.id != St13001QubeleyCardId
-                    && (effectData.selectionMode.IsAttackedTargetOnlyMode()
+                    && (attackedTargetNeedsEnemyUnit
                         || EffectRequiresManualUnitSelection(effectData));
                 if (!needsTargetGate)
                 {
@@ -812,6 +826,7 @@ public partial class BattleGameMain
         {
             if (resolved[i] != null
                 && (resolved[i].requireTargetBattlingEnemyUnit
+                    || resolved[i].requireTargetBattlingEnemyHasBlocker
                     || resolved[i].requireTargetBattlingSourceUnit))
             {
                 return true;
@@ -842,7 +857,9 @@ public partial class BattleGameMain
         {
             EffectData effect = resolved[i];
             if (effect == null
-                || (!effect.requireTargetBattlingEnemyUnit && !effect.requireTargetBattlingSourceUnit))
+                || (!effect.requireTargetBattlingEnemyUnit
+                    && !effect.requireTargetBattlingEnemyHasBlocker
+                    && !effect.requireTargetBattlingSourceUnit))
             {
                 continue;
             }
@@ -996,6 +1013,7 @@ public partial class BattleGameMain
         int cost = GetOnMainActivationCost(source, timed, side);
         if (cost <= 0)
         {
+            NoteCommandPlayedWithExResource(source, 0);
             return true;
         }
 
@@ -1020,6 +1038,7 @@ public partial class BattleGameMain
         }
 
         AfterLocalResourceConsumed(ruleSide, exToUse, source.Data);
+        NoteCommandPlayedWithExResource(source, exToUse);
         RecordPaidUnitEffectCostIfApplicable(side, source, cost);
         return true;
     }
@@ -1084,7 +1103,7 @@ public partial class BattleGameMain
             }
         }
 
-        if (TimedStartsWithRestSelf(timed) && source.IsRestState)
+        if (IsRestSelfBlockedByCurrentState(source, timed))
         {
             return false;
         }
@@ -1191,6 +1210,21 @@ public partial class BattleGameMain
         }
 
         return CanAffordOnMainActivation(side, source, timed);
+    }
+
+    /// <summary>
+    /// 先頭が「自身 REST」のとき、搭乗ホストが既に REST なら起動不可。
+    /// パイロット効果の自身はユニット側として解決する。
+    /// </summary>
+    private bool IsRestSelfBlockedByCurrentState(CardController source, TimedEffectData timed)
+    {
+        if (!TimedStartsWithRestSelf(timed))
+        {
+            return false;
+        }
+
+        CardController host = ResolveEffectSourceBattleHost(source) ?? source;
+        return host != null && host.IsRestState;
     }
 
     /// <summary>OnMain の先頭が「自身を REST」のとき true（Axis 等）。</summary>
@@ -1301,34 +1335,84 @@ public partial class BattleGameMain
         return true;
     }
 
+    /// <summary>搭乗パイロットの【起動・メイン】用ブロック index（本体 timedEffects と衝突しない値）。</summary>
+    private const int MountedPilotOnMainBlockIndexBase = 810000;
+
     private List<OnMainExecutableBlock> CollectExecutableOnMainBlocks(PlayerType side, CardController source)
     {
         List<OnMainExecutableBlock> blocks = new List<OnMainExecutableBlock>();
-        if (source == null || source.Data == null || source.Data.timedEffects == null)
+        if (source == null || source.Data == null)
         {
             return blocks;
         }
 
+        AbsorbDeployedFieldUnitsIntoBattleZoneLists();
         EffectActivationContext activationContext = BuildActivationContext(side, source);
-        for (int i = 0; i < source.Data.timedEffects.Count; i++)
+        if (source.Data.timedEffects != null)
         {
-            TimedEffectData timed = source.Data.timedEffects[i];
+            for (int i = 0; i < source.Data.timedEffects.Count; i++)
+            {
+                TimedEffectData timed = source.Data.timedEffects[i];
+                if (timed == null || timed.timing != EffectTiming.OnMain)
+                {
+                    continue;
+                }
+
+                if (!IsOnMainTimedBlockAvailableNow(side, source, timed, i, activationContext))
+                {
+                    continue;
+                }
+
+                blocks.Add(new OnMainExecutableBlock(timed, i));
+            }
+        }
+
+        TryAppendMountedPilotOnMainBlocks(side, source, blocks, activationContext);
+        TryAppendCopiedSupportOnMainBlock(side, source, blocks);
+
+        return blocks;
+    }
+
+    /// <summary>
+    /// 搭乗パイロットの【起動・メイン】（《援護》等）はホストユニットから起動する。
+    /// 自身 REST と「他の味方」除外をユニット側で解決する。
+    /// </summary>
+    private void TryAppendMountedPilotOnMainBlocks(
+        PlayerType side,
+        CardController source,
+        List<OnMainExecutableBlock> blocks,
+        EffectActivationContext activationContext)
+    {
+        if (blocks == null
+            || source == null
+            || source.Data == null
+            || !source.Data.IsUnitLike())
+        {
+            return;
+        }
+
+        CardController pilot = source.MountedPilot;
+        if (pilot == null || pilot.Data == null || !pilot.Data.IsPilot() || pilot.Data.timedEffects == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < pilot.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = pilot.Data.timedEffects[i];
             if (timed == null || timed.timing != EffectTiming.OnMain)
             {
                 continue;
             }
 
-            if (!IsOnMainTimedBlockAvailableNow(side, source, timed, i, activationContext))
+            int blockIndex = MountedPilotOnMainBlockIndexBase + i;
+            if (!IsOnMainTimedBlockAvailableNow(side, source, timed, blockIndex, activationContext))
             {
                 continue;
             }
 
-            blocks.Add(new OnMainExecutableBlock(timed, i));
+            blocks.Add(new OnMainExecutableBlock(timed, blockIndex));
         }
-
-        TryAppendCopiedSupportOnMainBlock(side, source, blocks);
-
-        return blocks;
     }
 
     private List<EffectData> BuildOnMainExecutableEffects(PlayerType side, CardController source)

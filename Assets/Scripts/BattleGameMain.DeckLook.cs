@@ -376,7 +376,7 @@ public partial class BattleGameMain
 
         if (effect != null && effect.type == EffectType.ReturnMountedPilotToHand)
         {
-            ApplyReturnMountedPilotToHandEffect(sourceCard, ownerType);
+            ApplyReturnMountedPilotToHandEffect(sourceCard, ownerType, effect);
             onChainContinue?.Invoke();
             return;
         }
@@ -702,7 +702,8 @@ public partial class BattleGameMain
         {
             ApplyChooseLookedRemainderDispositionEffect(
                 context,
-                () => TryExecuteOnLookEffectChain(context, effects, index + 1, onDone));
+                () => TryExecuteOnLookEffectChain(context, effects, index + 1, onDone),
+                effect);
             return;
         }
 
@@ -1454,7 +1455,8 @@ public partial class BattleGameMain
 
     private void ApplyChooseLookedRemainderDispositionEffect(
         LookResolutionContext context,
-        System.Action onComplete)
+        System.Action onComplete,
+        EffectData effect = null)
     {
         if (context?.DeckRule == null)
         {
@@ -1473,28 +1475,38 @@ public partial class BattleGameMain
         {
             LookedRemainderDispositionChoice pick = UnityEngine.Random.value < 0.5f
                 ? LookedRemainderDispositionChoice.ReturnToDeckTop
-                : LookedRemainderDispositionChoice.ShuffleToDeckBottom;
+                : (effect != null && effect.lookedRemainderTrashInsteadOfBottom
+                    ? LookedRemainderDispositionChoice.Trash
+                    : LookedRemainderDispositionChoice.ShuffleToDeckBottom);
             ApplyLookedRemainderDisposition(context, pick);
             onComplete?.Invoke();
             return;
         }
 
-        ShowLookRemainderDispositionChoicePopup(context, remainder.Count, choice =>
-        {
-            ApplyLookedRemainderDisposition(context, choice);
-            onComplete?.Invoke();
-        });
+        ShowLookRemainderDispositionChoicePopup(
+            context,
+            remainder.Count,
+            effect != null && effect.lookedRemainderTrashInsteadOfBottom,
+            choice =>
+            {
+                ApplyLookedRemainderDisposition(context, choice);
+                onComplete?.Invoke();
+            });
     }
 
     private void ShowLookRemainderDispositionChoicePopup(
         LookResolutionContext context,
         int remainderCount,
+        bool trashInsteadOfBottom,
         System.Action<LookedRemainderDispositionChoice> onChosen)
     {
         Canvas canvas = ResolveBattleCanvas();
         if (canvas == null)
         {
-            onChosen?.Invoke(LookedRemainderDispositionChoice.ShuffleToDeckBottom);
+            onChosen?.Invoke(
+                trashInsteadOfBottom
+                    ? LookedRemainderDispositionChoice.Trash
+                    : LookedRemainderDispositionChoice.ShuffleToDeckBottom);
             return;
         }
 
@@ -1568,9 +1580,13 @@ public partial class BattleGameMain
         TextMeshProUGUI bottomLabel = bottomBtn.GetComponentInChildren<TextMeshProUGUI>();
         if (bottomLabel != null)
         {
-            // 1枚ならランダム順は意味がない
-            if (remainderCount <= 1)
+            if (trashInsteadOfBottom)
             {
+                bottomLabel.SetLocalizedText("トラッシュに置く", "Place into trash");
+            }
+            else if (remainderCount <= 1)
+            {
+                // 1枚ならランダム順は意味がない
                 bottomLabel.SetLocalizedText("山札の下に置く", "Put on bottom of deck");
             }
             else
@@ -1581,7 +1597,10 @@ public partial class BattleGameMain
             }
         }
 
-        bottomBtn.onClick.AddListener(() => CloseAndChoose(LookedRemainderDispositionChoice.ShuffleToDeckBottom));
+        bottomBtn.onClick.AddListener(() => CloseAndChoose(
+            trashInsteadOfBottom
+                ? LookedRemainderDispositionChoice.Trash
+                : LookedRemainderDispositionChoice.ShuffleToDeckBottom));
     }
 
     private void ApplyChooseLookedToDeckTopThenTrashRemainderEffect(
@@ -2093,11 +2112,13 @@ public partial class BattleGameMain
         }
 
         overlayCanvas.overrideSorting = true;
-        overlayCanvas.sortingOrder = 520;
+        overlayCanvas.sortingOrder = 560;
         if (root.GetComponent<UnityEngine.UI.GraphicRaycaster>() == null)
         {
             root.AddComponent<UnityEngine.UI.GraphicRaycaster>();
         }
+
+        EnsureOnActionPopupOverlayCanvas(root, 560);
 
         TextMeshProUGUI title = root.CreateChildTextCustom("LookDeckTitle", UIAnchor.TopCenter, 720, 52);
         if (selectionMode)
@@ -2208,10 +2229,40 @@ public partial class BattleGameMain
             RefreshSelectionVisuals();
         }
 
+        bool IsSelectableLookedEntry(LookedDeckEntry entry)
+        {
+            if (entry == null || selectableEntries == null)
+            {
+                return false;
+            }
+
+            for (int s = 0; s < selectableEntries.Count; s++)
+            {
+                LookedDeckEntry selectable = selectableEntries[s];
+                if (selectable != null && selectable.DeckIndex == entry.DeckIndex)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         void ConfirmPendingPicks()
         {
-            if (!selectionMode || pendingPicks.Count == 0)
+            if (!selectionMode)
             {
+                return;
+            }
+
+            // 「加えてもよい」は未選択の OK をスキップ扱いにする（選ばないと押せないように見えない）
+            if (pendingPicks.Count == 0)
+            {
+                if (allowSkip)
+                {
+                    ClosePopup();
+                }
+
                 return;
             }
 
@@ -2286,7 +2337,7 @@ public partial class BattleGameMain
                     continue;
                 }
 
-                bool canPick = selectionMode;
+                bool canPick = selectionMode && IsSelectableLookedEntry(entry);
                 GameObject go = Instantiate(CardImagePrefab, content);
                 cardVisualById[entry.DeckIndex] = go;
                 CardController cc = go.GetComponent<CardController>();
@@ -2306,6 +2357,11 @@ public partial class BattleGameMain
                 info.raycastTarget = false;
                 info.GetComponent<RectTransform>().anchoredPosition = new Vector2(4f, -4f);
             }
+        }
+
+        if (selectionMode && pickCount == 1 && selectableEntries != null && selectableEntries.Count == 1)
+        {
+            TogglePendingPick(selectableEntries[0]);
         }
 
         if (selectionMode)

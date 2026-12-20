@@ -53,6 +53,13 @@ MonoBehaviour:
     linkPilotIdIds: 
     pilotFeatures: []
     pilotFeatureIds: 
+  - pilotCardId: 0
+    linkPilotIds:
+    - {fileID: 11400000, guid: 07771f9b6e11475786cac2b8d39d149f, type: 2}
+    linkPilotIdIds:
+    - 84
+    pilotFeatures: []
+    pilotFeatureIds: 
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 0
   isBlocker: 0

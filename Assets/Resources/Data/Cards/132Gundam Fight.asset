@@ -32,7 +32,7 @@ MonoBehaviour:
   filterType: 0
   color: 0
   type: 3
-  battleZones: 0
+  battleZones: 2
   attackFlg: 0
   timedEffects:
   - timing: 5
@@ -100,7 +100,8 @@ MonoBehaviour:
     activationCost: 0
     oncePerTurn: 1
     observedUnitTriggerKind: -1
-  features: []
+  features:
+  - {fileID: 11400000, guid: 3bc2529d809148c287cb66fe282be91a, type: 2}
   pilotIds: []
   link: []
   pilotMountOnPilotMountedSource: 0

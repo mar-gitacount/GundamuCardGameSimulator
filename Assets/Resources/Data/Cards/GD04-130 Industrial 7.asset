@@ -32,7 +32,7 @@ MonoBehaviour:
   filterType: 0
   color: 5
   type: 3
-  battleZones: 0
+  battleZones: 1
   attackFlg: 0
   timedEffects:
   - timing: 5
@@ -51,6 +51,14 @@ MonoBehaviour:
     activationCost: 0
     oncePerTurn: 0
     observedUnitTriggerKind: -1
+  - timing: 12
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: ExileCommandFromTrash_ThenDebuffEnemyAp1
+    effects: []
+    activationCost: 0
+    oncePerTurn: 1
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 84c3e94b07a84590b8f0300afcd528ce, type: 2}
   - {fileID: 11400000, guid: 3bc2529d809148c287cb66fe282be91a, type: 2}
@@ -64,7 +72,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

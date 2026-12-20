@@ -88,6 +88,7 @@ public partial class BattleGameMain
             ? new[] { deployedUnit.Data }
             : Array.Empty<CardData>();
 
+        // 配備ユニットを MountHost に載せる（MountHostHasFeature で〔ネオ・ジオン〕等を判定する）。
         return new EffectActivationContext(
             ownerType,
             watcher,
@@ -96,6 +97,7 @@ public partial class BattleGameMain
             CollectHandControllers(cardGameRule),
             CollectHandControllers(enemyCardGameRule),
             isOwnerTurn: ownerType == currentPlayerType,
+            mountHostUnit: deployedUnit,
             observedCards: observed,
             ownerTrashCardIds: cardGameRule.GetTrashCardIds(),
             opponentTrashCardIds: enemyCardGameRule.GetTrashCardIds(),
@@ -164,6 +166,7 @@ public partial class BattleGameMain
             {
                 EndEffectChainObservationScope();
                 RunAllyUnitDeployWatchUnits(ownerType, deployedUnit, watchers, index + 1, onComplete);
-            });
+            },
+            activationContext);
     }
 }

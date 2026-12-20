@@ -831,7 +831,8 @@ public partial class BattleGameMain
         Gundam2024RuleScript.PlayerSide ruleSide,
         int resource,
         int exResource,
-        int level)
+        int level,
+        int restedEx = -1)
     {
         if (gundamRule == null)
         {
@@ -850,6 +851,13 @@ public partial class BattleGameMain
         {
             state.exResource = Mathf.Min(gundamRule.MaxExResource, state.exResource);
         }
+
+        if (restedEx >= 0)
+        {
+            int room = Mathf.Max(0, gundamRule.MaxExResource - state.exResource);
+            state.restedExResource = Mathf.Clamp(restedEx, 0, room);
+        }
+
         state.level = Mathf.Max(0, level);
         state.resource = Mathf.Min(state.resource, state.TotalLevel);
         SyncResourceViewsFromRule(ruleSide);

@@ -289,13 +289,14 @@ public partial class BattleGameMain
 
         List<EffectDestroyWatcher> destroyWatchers = CollectEffectDestroyWatchers();
         int hpBefore = target.CurrentHp;
-        ApplyUnitDamageAndTrackChain(target, damageAmount);
+        ApplyUnitDamageAndTrackChain(target, damageAmount, side);
         int effectDmgTakenRequestId = NotifyOpponentEffectDamageTakenIfNeeded(
             milliardoSource,
             side,
             target,
             hpBefore);
         NotifyAllyUnitTookEffectDamageIfNeeded(target, hpBefore);
+        NotifyAllyDamagedByOpponentIfNeeded(target, side, hpBefore);
         QueueOnlineUnitDamage(
             target,
             ResolveUnitKillSourceForTrash(milliardoSource, target),

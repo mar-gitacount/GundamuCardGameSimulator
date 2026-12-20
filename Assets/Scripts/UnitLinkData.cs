@@ -154,9 +154,22 @@ public static class UnitLinkExtensions
             return false;
         }
 
+        if (requiredFeatures.Count > 0)
+        {
+            pilotData.EnsureFeaturesResolved();
+        }
+
         for (int i = 0; i < requiredFeatures.Count; i++)
         {
-            if (requiredFeatures[i] == null || !pilotData.HasFeature(requiredFeatures[i]))
+            CardFeatureData required = requiredFeatures[i];
+            if (required == null)
+            {
+                continue;
+            }
+
+            if (!pilotData.HasFeature(required)
+                && !pilotData.HasFeatureId(required.id)
+                && !pilotData.HasFeatureKey(required.featureKey))
             {
                 return false;
             }

@@ -137,6 +137,7 @@ public partial class BattleGameMain
             return false;
         }
 
+        RefreshConditionalBlockerAbilities();
         NotifyUnitActivatedByEffectIfNeeded(target);
         return true;
     }
@@ -355,6 +356,11 @@ public partial class BattleGameMain
         for (int i = 0; i < targets.Count && applied < limit; i++)
         {
             CardController unit = targets[i];
+            if (unit != null && unit.Data != null && unit.Data.IsPilot())
+            {
+                unit = ResolveEffectSourceBattleHost(unit) ?? unit;
+            }
+
             if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
             {
                 continue;
@@ -363,6 +369,10 @@ public partial class BattleGameMain
             if (effect.duration == EffectDuration.UntilEndOfTurn)
             {
                 unit.AddFirstStrikeUntilEndOfTurnGrant();
+            }
+            else if (effect.duration == EffectDuration.UntilEndOfBattle)
+            {
+                unit.AddFirstStrikeUntilEndOfBattleGrant();
             }
 
             applied++;
@@ -395,7 +405,9 @@ public partial class BattleGameMain
             // パイロット効果の Self は搭乗ユニットへ付与する（ST03-011 シャア等）
             if (unit != null && unit.Data != null && unit.Data.IsPilot())
             {
-                unit = ResolveEffectSourceBattleHost(unit) ?? unit;
+                unit = ResolveEffectSourceBattleHost(unit)
+                    ?? _pendingOnAttackPreCombatResolvedAttacker
+                    ?? unit;
             }
 
             if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
@@ -441,13 +453,77 @@ public partial class BattleGameMain
                 continue;
             }
 
-            unit.GrantBlockerUntilEndOfTurn();
+            // 選択UIの複製ではなく、相手盤面を含む配備中の実体へ付与する。
+            AbsorbDeployedFieldUnitsIntoBattleZoneLists();
+            CardController live = ResolveLiveBattleZoneUnit(unit);
+            if (live == null || live.Data == null || !live.Data.IsUnitLike() || live.CurrentHp <= 0)
+            {
+                continue;
+            }
+
+            GrantBlockerUntilEndOfTurnOnFieldCopies(live);
             applied++;
             Debug.Log(
-                $"[GrantBlocker] UntilEndOfTurn 付与: {unit.Data.cardName}(id:{unit.Data.id})");
+                $"[GrantBlocker] UntilEndOfTurn 付与: {live.Data.cardName}(id:{live.Data.id}) "
+                + $"owner:{ResolveCardOwner(live.transform)} rest:{live.IsRestState}");
         }
 
         return applied > 0;
+    }
+
+    /// <summary>
+    /// 同じ BattleInstanceId の盤面カード（相手盤面の表示実体を含む）へ《ブロッカー》を付ける。
+    /// </summary>
+    private void GrantBlockerUntilEndOfTurnOnFieldCopies(CardController live)
+    {
+        if (live == null)
+        {
+            return;
+        }
+
+        live.GrantBlockerUntilEndOfTurn();
+        QueueOnlineGrantBlockerUntilEndOfTurn(live);
+        int instanceId = live.BattleInstanceId;
+        if (instanceId <= 0)
+        {
+            return;
+        }
+
+        GrantBlockerUntilEndOfTurnOnPanelCopies(cardGameRule != null ? cardGameRule.PlayerDeployPanel : null, live, instanceId);
+        GrantBlockerUntilEndOfTurnOnPanelCopies(enemyCardGameRule != null ? enemyCardGameRule.PlayerDeployPanel : null, live, instanceId);
+    }
+
+    private static void GrantBlockerUntilEndOfTurnOnPanelCopies(
+        Transform panel,
+        CardController live,
+        int instanceId)
+    {
+        if (panel == null || instanceId <= 0)
+        {
+            return;
+        }
+
+        CardController[] nested = panel.GetComponentsInChildren<CardController>(true);
+        if (nested == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < nested.Length; i++)
+        {
+            CardController copy = nested[i];
+            if (copy == null || ReferenceEquals(copy, live) || copy.BattleInstanceId != instanceId)
+            {
+                continue;
+            }
+
+            if (copy.Data == null || !copy.Data.IsUnitLike() || copy.CurrentHp <= 0)
+            {
+                continue;
+            }
+
+            copy.GrantBlockerUntilEndOfTurn();
+        }
     }
 
     private bool TryApplyBattleDamageImmunityFromLowApEnemyMarker(
@@ -531,6 +607,26 @@ public partial class BattleGameMain
     {
         ClearBattleDamageImmunityUntilEndOfTurnGrantsOnZone(playerBattleZoneCards);
         ClearBattleDamageImmunityUntilEndOfTurnGrantsOnZone(enemyBattleZoneCards);
+    }
+
+    /// <summary>GD04-119：ターン終了で、相手ユニットからの効果ダメージ無効を盤面全体から外す。</summary>
+    private void ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurnForAllInPlayUnits()
+    {
+        ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurnOnZone(playerBattleZoneCards);
+        ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurnOnZone(enemyBattleZoneCards);
+    }
+
+    private static void ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurnOnZone(List<CardController> zone)
+    {
+        if (zone == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            zone[i]?.ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurn();
+        }
     }
 
     private void ClearBattleDamageImmunityUntilEndOfBattleGrantsForAllInPlayUnits()
@@ -1730,16 +1826,22 @@ public partial class BattleGameMain
     private const int RemoteWeaponFeatureId = 77;
 
     /// <summary>
-    /// GD06-018: 〔ネオジオン〕か〔遠隔兵器〕の味方ユニット、または〔ネオジオン〕ベース。
+    /// バトルダメージの受け替え先。効果に Feature があればその特徴の味方ユニット。
+    /// Feature が無い、または〔ネオジオン〕を含むときは〔ネオジオン〕ベースも足す。
     /// </summary>
     private List<CardController> CollectIncomingBattleDamageRedirectCandidates(
         CardController sourceCard,
-        PlayerType ownerType)
+        PlayerType ownerType,
+        EffectData effect = null)
     {
         AbsorbDeployedFieldUnitsIntoBattleZoneList(ownerType);
         List<CardController> result = new List<CardController>();
         HashSet<CardController> seen = new HashSet<CardController>();
         CardController exclude = ResolveEffectSourceBattleHost(sourceCard) ?? sourceCard;
+        IReadOnlyList<CardFeatureData> requiredFeatures = effect != null
+            ? effect.GetTargetFeatures()
+            : System.Array.Empty<CardFeatureData>();
+        bool featureFiltered = requiredFeatures != null && requiredFeatures.Count > 0;
         List<CardController> allies = ownerType == PlayerType.Player
             ? playerBattleZoneCards
             : enemyBattleZoneCards;
@@ -1748,7 +1850,10 @@ public partial class BattleGameMain
             for (int i = 0; i < allies.Count; i++)
             {
                 CardController unit = allies[i];
-                if (!IsIncomingBattleDamageRedirectUnitCandidate(unit, exclude) || !seen.Add(unit))
+                bool eligible = featureFiltered
+                    ? IsFeaturedIncomingBattleDamageRedirectCandidate(unit, exclude, requiredFeatures)
+                    : IsIncomingBattleDamageRedirectUnitCandidate(unit, exclude);
+                if (!eligible || !seen.Add(unit))
                 {
                     continue;
                 }
@@ -1764,7 +1869,10 @@ public partial class BattleGameMain
             for (int i = 0; nested != null && i < nested.Length; i++)
             {
                 CardController unit = nested[i];
-                if (!IsIncomingBattleDamageRedirectUnitCandidate(unit, exclude) || !seen.Add(unit))
+                bool eligible = featureFiltered
+                    ? IsFeaturedIncomingBattleDamageRedirectCandidate(unit, exclude, requiredFeatures)
+                    : IsIncomingBattleDamageRedirectUnitCandidate(unit, exclude);
+                if (!eligible || !seen.Add(unit))
                 {
                     continue;
                 }
@@ -1773,8 +1881,50 @@ public partial class BattleGameMain
             }
         }
 
-        TryAddOwnerDeployedBaseToEffectTargets(ownerType, result, requiredFeatures: null);
+        if (!featureFiltered || RequiredFeaturesIncludeId(requiredFeatures, NeoZeonFeatureId))
+        {
+            TryAddOwnerDeployedBaseToEffectTargets(ownerType, result, requiredFeatures: null);
+        }
+
         return result;
+    }
+
+    /// <summary>効果の Feature を持つ、効果源以外の生存ユニット。</summary>
+    private static bool IsFeaturedIncomingBattleDamageRedirectCandidate(
+        CardController unit,
+        CardController exclude,
+        IReadOnlyList<CardFeatureData> requiredFeatures)
+    {
+        if (unit == null
+            || unit == exclude
+            || unit.Data == null
+            || !unit.Data.IsUnitLike()
+            || unit.CurrentHp <= 0
+            || requiredFeatures == null
+            || requiredFeatures.Count == 0)
+        {
+            return false;
+        }
+
+        return unit.HasAnyFeature(requiredFeatures);
+    }
+
+    private static bool RequiredFeaturesIncludeId(IReadOnlyList<CardFeatureData> features, int featureId)
+    {
+        if (features == null || featureId <= 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < features.Count; i++)
+        {
+            if (features[i] != null && features[i].id == featureId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsIncomingBattleDamageRedirectUnitCandidate(
@@ -1969,7 +2119,7 @@ public partial class BattleGameMain
         int applied = 0;
         for (int i = 0; i < targets.Count; i++)
         {
-            CardController unit = targets[i];
+            CardController unit = ResolveLiveBattleZoneUnit(targets[i]);
             if (unit == null || !unit.IsRepairEligibleUnit())
             {
                 continue;

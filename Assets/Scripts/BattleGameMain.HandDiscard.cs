@@ -652,13 +652,19 @@ public partial class BattleGameMain
         string sourceName = source != null && source.Data != null ? source.Data.cardName : string.Empty;
         if (effect != null && effect.type == EffectType.MountPilotFromHand)
         {
+            string nameHintJa = string.IsNullOrWhiteSpace(effect.targetCardNameContains)
+                ? "パイロット"
+                : $"「{effect.targetCardNameContains.Trim()}」を含むパイロット";
+            string nameHintEn = string.IsNullOrWhiteSpace(effect.targetCardNameContains)
+                ? "Pilot"
+                : $"Pilot whose name contains \"{effect.targetCardNameContains.Trim()}\"";
             return string.IsNullOrEmpty(sourceName)
                 ? GameLocale.T(
-                    "手札のパイロット1枚をこのユニットにセット（キャンセル可）",
-                    "Set 1 Pilot from hand onto this Unit (optional)")
+                    $"手札の{nameHintJa}1枚をこのユニットにセット（キャンセル可）",
+                    $"Set 1 {nameHintEn} from hand onto this Unit (optional)")
                 : GameLocale.T(
-                    $"手札のパイロット1枚をセット（キャンセル可） — {sourceName}",
-                    $"Set 1 Pilot from hand (optional) — {sourceName}");
+                    $"手札の{nameHintJa}1枚をセット（キャンセル可） — {sourceName}",
+                    $"Set 1 {nameHintEn} from hand (optional) — {sourceName}");
         }
 
         if (effect != null && effect.type == EffectType.ReturnFromHandToDeckBottom)

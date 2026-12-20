@@ -436,6 +436,7 @@ public partial class BattleGameMain
             if (cc != null)
             {
                 cc.SetUp(candidate.Data, _ => { });
+                cc.ApplyFieldUnitPickPreview(candidate);
             }
 
             TextMeshProUGUI statLabel = go.CreateChildTextCustom(

@@ -34,7 +34,15 @@ MonoBehaviour:
   type: 0
   battleZones: -1
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 3
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: GrantHighMobility_AllyPhantomPainLinked_UntilEOT
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features: []
   pilotIds: []
   link: []
@@ -46,7 +54,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   hideFromCardList: 0
   cannotMountPilot: 0
   gcgId:

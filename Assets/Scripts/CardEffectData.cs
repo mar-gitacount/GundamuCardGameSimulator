@@ -141,6 +141,38 @@ public enum EffectTiming
     /// ターン1回は timed.oncePerTurn。与えた相手ユニットを対象にする。
     /// </summary>
     OnAllyDealtBattleDamageToEnemyUnit = 40,
+    /// <summary>
+    /// 自分のユニットが相手からダメージを受けたとき（戦闘・効果のどちらも。HP が実際に減ったとき）。
+    /// ダメージを受けたユニットは MountHostUnit。特徴と「このユニット以外」は発動条件で見る。
+    /// GD04-018 ガンダム・ファラクト。
+    /// </summary>
+    OnAllyUnitDamagedByOpponent = 41,
+    /// <summary>
+    /// このユニットが相手からダメージを受けるとき（戦闘・効果のどちらも。適用直前）。
+    /// そのダメージ量をその場で減らす。持続バフにはしない。自分の効果ダメージでは発火しない。
+    /// ターン1回は timed.oncePerTurn。ターンの主は問わない。
+    /// GD04-029 ガンダムデュナメス（GNフルシールド）。
+    /// </summary>
+    OnThisUnitReceivesDamageFromOpponent = 42,
+    /// <summary>
+    /// このユニットの攻撃が相手ユニットにブロックされたとき、交換ダメージの直前に解決する。
+    /// 搭乗パイロットの timedEffects も見る。BattlingEnemyUnit はブロッカー。
+    /// GD04-088 トクワン「Lv.4以下の相手にブロックされたとき、このバトル中バトルダメージを受けない」。
+    /// </summary>
+    OnBlockedByEnemyUnit = 43,
+    /// <summary>
+    /// 自分のコマンドの【メイン】または【アクション】を発動したとき（場のユニットが監視）。
+    /// 〔必殺技〕限定の OnOwnerSpecialMoveCommandActivated とは別。
+    /// GD04-066 ユニコーンガンダム（覚醒）。
+    /// </summary>
+    OnOwnerCommandMainOrActionActivated = 44,
+    /// <summary>
+    /// 自分のユニット（またはその搭乗パイロット）の効果に①以上支払ったとき。
+    /// 搭乗中のパイロットが「このユニット」を参照する。コマンドのコストは含まない。
+    /// GD04-100 はユニットを出すコストを含まない。GD04-129 は、ユニット効果でユニットを出すために払ったコストも含む。
+    /// ターン1回は timed.oncePerTurn。GD04-100 は辞退しても回数は消費しない。
+    /// </summary>
+    OnOwnerPaidUnitEffectCost = 45,
 }
 
 public enum EffectType
@@ -353,6 +385,7 @@ public enum EffectType
     /// <summary>
     /// トラッシュから value 枚を選び持ち主の山札に戻してシャッフルする（SelfPlayer / EnemyPlayer）。
     /// filterByTargetCardType 等で候補を絞れる。requireExactExileCount で枚数不足時はスキップ可。
+    /// returnFromTrashToDeckBottom=true のときはシャッフルせず山札の一番下へ置く（G007-125 等）。
     /// </summary>
     ReturnFromTrashToDeckAndShuffle,
     /// <summary>
@@ -443,6 +476,8 @@ public enum EffectType
     /// レストかつ targetFeature（例: 〔CB〕）の味方ユニットがいる間、
     /// このベースはユニットトークン以外の Lv.value 以下の相手ユニットからダメージを受けない
     /// （ST07-015 プトレマイオス等）。実シールド／EXベースは対象外。
+    /// deployedBaseImmunityIncludesUnitTokens でトークンも含め、
+    /// deployedBaseImmunityBattleDamageOnly でバトルダメージだけにする（GD04-123 ア・バオア・クー）。
     /// </summary>
     ThisDeployedBaseImmunityFromEnemyNonTokenUnitLevelOrLess,
     /// <summary>
@@ -545,7 +580,35 @@ public enum EffectType
     /// 対象ユニットにこのターン中《ブロッカー》を付与する（GD03-118 能力の覚醒等）。
     /// duration=UntilEndOfTurn。ランタイムは <see cref="CardController.GrantBlockerUntilEndOfTurn"/>。
     /// </summary>
-    GrantBlockerUntilEndOfTurn
+    GrantBlockerUntilEndOfTurn,
+    /// <summary>
+    /// いま解決中の相手ダメージを value 減らす（0 以下は 1）。
+    /// OnThisUnitReceivesDamageFromOpponent の適用直前だけ使う。バフは残さない。
+    /// </summary>
+    ReduceResolvingDamage,
+    /// <summary>
+    /// このユニットが次に受けるバトルダメージを value 軽減する（このターン中、1回だけ）。
+    /// 効果ダメージには使わない。ターン終了で未使用分は消える。
+    /// GD07-020 ガンダムAGE-3ノーマル。
+    /// </summary>
+    GrantNextBattleDamageReduction,
+    /// <summary>
+    /// このユニットにセットされているパイロットを、選んだ味方ユニットへ付け替える。
+    /// targetFeature / targetCardNameExcludes / パイロット未セットで候補を絞る。
+    /// 移動先の【セット時】【リンク】は解決する。カードのプレイ扱いにはしない。
+    /// </summary>
+    MovePairedPilotToUnit,
+    /// <summary>
+    /// 【アタック時】トラッシュの〔必殺技〕コマンド1枚を選んで【メイン】（無ければ【アクション】）を発動し、
+    /// その後そのカードをトラッシュから除外する（GD07-074 バーニングガンダム）。キャンセル可。
+    /// </summary>
+    ActivateTrashSpecialMoveThenExile,
+    /// <summary>
+    /// 【リンク中】常時。ユニットトークン以外で、現在Lvが value 以下のユニットはレストで配備される。
+    /// 味方・相手のどちらが配備しても適用する。ApplyEffect はマーカーのみ。
+    /// GD04-022 キケロガ（MS形態）（GQ）。
+    /// </summary>
+    ForceNonTokenLowLevelUnitsDeployRested
 }
 
 /// <summary><see cref="EffectType.ChooseOne"/> の選択肢1本。</summary>
@@ -690,7 +753,8 @@ public static class EffectTypeExtensions
             || type == EffectType.CannotBeChosenAsAttackTarget
             || type == EffectType.PreventNextStartPhaseActive
             || type == EffectType.RedirectIncomingBattleDamage
-            || type == EffectType.GrantBlockerUntilEndOfTurn;
+            || type == EffectType.GrantBlockerUntilEndOfTurn
+            || type == EffectType.MovePairedPilotToUnit;
     }
 
     /// <summary>手札から対象を選ぶ UI が必要なタイプ。</summary>
@@ -1091,6 +1155,7 @@ public enum EffectActivationCheckKind
     /// <summary>
     /// 指定トラッシュの総枚数を unitCountThreshold と unitCountCompareOp で比較。
     /// 例: 自分のトラッシュが 7 枚以上 → OwnerTrash + GreaterOrEqual + threshold 7（GファルコンDX 等）。
+    /// observedCardType が Command / CommandPilot のときはコマンド枚数のみ数える（ジェスタ・キャノン等）。
     /// </summary>
     CompareTrashCardCount,
     /// <summary>
@@ -1160,6 +1225,8 @@ public enum EffectActivationCheckKind
     /// <summary>
     /// オーナーのバトルゾーンに、指定 Feature を持つ搭乗パイロットが minimumCount 体以上いる。
     /// GD02-104 「〔ニュータイプ〕の自分のパイロットがいるなら」。
+    /// compareOp が Equal のとき、compareValue を CardColor としてパイロット色も一致させる
+    /// （GD04-037 「赤の〔超兵〕の自分のパイロット」→ Super_Soldier + Equal + Red=0）。
     /// </summary>
     OwnerHasMountedPilotWithFeature,
     /// <summary>
@@ -1195,7 +1262,48 @@ public enum EffectActivationCheckKind
     /// GD03-120「〔超大国群〕／〔国連〕の味方ユニットがバトルダメージで相手ユニットを破壊しているなら」。
     /// featureIds は OR。boardSide は参照しない。
     /// </summary>
-    OwnerAllyFeatureUnitDestroyedEnemyByBattleDamageThisTurn
+    OwnerAllyFeatureUnitDestroyedEnemyByBattleDamageThisTurn,
+    /// <summary>
+    /// OnAllyPilotMounted 等のコンテキスト搭乗パイロットが、features / featureId のいずれかを持つ。
+    /// 監視ユニット自身の搭乗ではなく、いまセットされたパイロットを見る。
+    /// </summary>
+    ContextMountedPilotHasFeature,
+    /// <summary>
+    /// MountHostUnit の色が compareValue の CardColor と一致する。
+    /// 例: 青の味方ユニットへパイロットをセットしたとき → compareValue 2（Blue）。
+    /// </summary>
+    MountHostUnitIsColor,
+    /// <summary>
+    /// MountHostUnit が features / featureId のいずれかを持つ。
+    /// OnAllyEnemyUnitDestroyed 等でキル元ユニットの Feature を見る。
+    /// </summary>
+    MountHostHasFeature,
+    /// <summary>
+    /// MountHostUnit が効果源（SourceCard）と異なる。
+    /// 自ユニット配備は OnPlayed、他の味方配備は OnAllyUnitDeployed に分ける（GD04-033）。
+    /// </summary>
+    MountHostIsNotSource,
+    /// <summary>
+    /// 相手のバトルゾーンに、ダメージを受けている生存ユニットが1体以上いる。
+    /// GD07-064 ケルディム・ガンダム「ダメージを受けている敵ユニットがいるなら」。
+    /// </summary>
+    OpponentHasDamagedUnit,
+    /// <summary>
+    /// いま発動したコマンドが features / featureIds のいずれか（OR）を持つ。
+    /// EffectActivationContext.ActivatedCommand を参照（GD07-074 の〔シャッフル同盟〕コマンド）。
+    /// </summary>
+    ActivatedCommandHasFeature,
+    /// <summary>
+    /// 攻撃中の自分のユニットが、features と cardNameContains を満たす。
+    /// EffectActivationContext.CurrentAttackingUnit を参照（GD07-122）。
+    /// </summary>
+    OwnerHasAttackingUnitWithFeatureAndName,
+    /// <summary>
+    /// このターン、効果源以外の〔ミリシャ〕または〔ディアナ・カウンター〕ユニットの効果に①以上支払った。
+    /// 搭乗パイロットの効果は、そのユニットの効果として数える。ユニットをプレイするコストは含まない。
+    /// GD04-069。
+    /// </summary>
+    OwnerPaidOtherMilitiaOrDianaCounterUnitEffectThisTurn
 }
 
 public enum EffectTurnCheckKind
@@ -1295,7 +1403,28 @@ public enum EffectValueCountKind
     /// 指定トラッシュのユニットカード（Unit / UnitToken）のうち、valueCountFeature を持つ枚数。
     /// GD03-071 Ζガンダム（バイオセンサー起動時）等。
     /// </summary>
-    TrashUnitCardsWithFeature
+    TrashUnitCardsWithFeature,
+    /// <summary>
+    /// トラッシュの指定 Feature ユニット枚数 ÷ valueCountMinUnitLevel（切り捨て）。
+    /// GD07-117「〔MF〕ユニットカード4枚につき1ダメージ」等。
+    /// </summary>
+    TrashUnitCardsWithFeaturePerEvery,
+    /// <summary>
+    /// 直前の Rest で実際にレストした体数（スローネアイン GD04-036 等）。
+    /// </summary>
+    LastRestAppliedCount,
+    /// <summary>
+    /// プレイヤーのレベル（TotalLevel）÷ valueCountMinUnitLevel（切り捨て）。
+    /// GD07-096 キオ・アスノ。「自分のLv.4につき」。Lv.4〜7 なら 1、Lv.8 なら 2。
+    /// </summary>
+    OwnerTotalLevelPerEvery,
+    /// <summary>
+    /// 指定トラッシュ（未指定はオーナー）のコマンドカードのうち、
+    /// valueCountFeature / valueCountFeatureIds のいずれかを持つ枚数。
+    /// 同名でも1枚ずつ数える。パイロット単体は含めない。CommandPilot はコマンドとして数える。
+    /// GD04-075 ジンクス。
+    /// </summary>
+    TrashCommandCardsWithFeature
 }
 
 [Serializable]
@@ -1385,6 +1514,13 @@ public static class CardNameContainsMatcher
             return true;
         }
 
+        if (IsGundamLfrithNeedle(needle))
+        {
+            return unitName.IndexOf("Gundam Lfrith", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || unitName.IndexOf("ガンダム・ルブリス", System.StringComparison.Ordinal) >= 0
+                || unitName.IndexOf("ガンダムルブリス", System.StringComparison.Ordinal) >= 0;
+        }
+
         if (IsMasterGundamNeedle(needle))
         {
             return unitName.IndexOf("Master Gundam", System.StringComparison.OrdinalIgnoreCase) >= 0
@@ -1441,6 +1577,13 @@ public static class CardNameContainsMatcher
         }
 
         string trimmed = needle.Trim();
+        if (IsGundamAge3NormalNeedle(trimmed))
+        {
+            return unitName.IndexOf("Gundam AGE-3 Normal", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || unitName.IndexOf("ガンダムAGE-3ノーマル", System.StringComparison.Ordinal) >= 0
+                || unitName.IndexOf("ガンダムAGE-3 ノーマル", System.StringComparison.Ordinal) >= 0;
+        }
+
         if (IsForceImpulseGundamNeedle(trimmed))
         {
             return unitName.IndexOf("Force Impulse Gundam", System.StringComparison.OrdinalIgnoreCase) >= 0
@@ -1448,6 +1591,32 @@ public static class CardNameContainsMatcher
         }
 
         return unitName.IndexOf(trimmed, System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private static bool IsGundamAge3NormalNeedle(string needle)
+    {
+        if (string.IsNullOrWhiteSpace(needle))
+        {
+            return false;
+        }
+
+        string trimmed = needle.Trim();
+        return trimmed.IndexOf("Gundam AGE-3 Normal", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || trimmed.IndexOf("ガンダムAGE-3ノーマル", System.StringComparison.Ordinal) >= 0
+            || trimmed.IndexOf("ガンダムAGE-3 ノーマル", System.StringComparison.Ordinal) >= 0;
+    }
+
+    private static bool IsGundamLfrithNeedle(string needle)
+    {
+        if (string.IsNullOrWhiteSpace(needle))
+        {
+            return false;
+        }
+
+        string trimmed = needle.Trim();
+        return trimmed.IndexOf("Gundam Lfrith", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || trimmed.IndexOf("ガンダム・ルブリス", System.StringComparison.Ordinal) >= 0
+            || trimmed.IndexOf("ガンダムルブリス", System.StringComparison.Ordinal) >= 0;
     }
 
     private static bool IsMasterGundamNeedle(string needle)
@@ -1590,6 +1759,9 @@ public class EffectData
     public EffectSelectionMode selectionMode = EffectSelectionMode.Unset;
     public EffectStatTarget statTarget = EffectStatTarget.Both;
     public EffectDuration duration = EffectDuration.Permanent;
+
+    [Tooltip("RestResource: true なら通常リソースではなく EX リソースをレストで置く（GD04-085）。")]
+    public bool placeRestedExResource;
 
     [Tooltip("Fixed=従来どおり。MultiplyByBoardCount=盤面の数に応じて value を倍率。FixedOrIfOwnerHasLinkedFeature=リンク特徴で value / valueScaleMaximum を切替。")]
     public EffectValueMode valueMode = EffectValueMode.Fixed;
@@ -1738,6 +1910,11 @@ public class EffectData
     public bool allowAnyLookedCard;
 
     [Tooltip(
+        "ChooseLookedRemainderDisposition: true のとき「山札の下」の代わりに「トラッシュへ置く」を出す。"
+        + "GD04-026 等「上に戻すかトラッシュへ置くか」。JsonUtility 既定 false。")]
+    public bool lookedRemainderTrashInsteadOfBottom;
+
+    [Tooltip(
         "Rest: true のとき既に REST のユニットも選択可。"
         + "レスト処理は失敗しても選択は記録され、後続の UsePriorChainPickedTarget に渡る（GファルコンDX FAQ）。")]
     public bool allowAlreadyRestedTargets;
@@ -1793,6 +1970,11 @@ public class EffectData
         "0 より大きいとき、オーナーが valueCountFeature / valueCountFeatureId のリンクユニットを持つと "
         + "selectMaxCount の代わりにこの値を最大選択数にする（GD03-104 レコアの気配「かわりに1～2」等）。")]
     public int selectMaxCountIfOwnerHasLinkedFeature;
+
+    [Tooltip(
+        "0 より大きいとき、このカードのプレイで EX リソースを1つ以上支払っていたら "
+        + "selectMaxCount の代わりにこの値を最大選択数にする（GD04-106 無差別な暴力「かわりに1～2」）。")]
+    public int selectMaxCountIfPlayedWithEx;
 
     [Tooltip("true のとき選択上限を valueCountKind の盤面カウントにする（AP 量は value のまま）。")]
     public bool scaleSelectMaxByBoardCount;
@@ -1850,9 +2032,19 @@ public class EffectData
     public bool requireExactExileCount;
 
     [Tooltip(
+        "ReturnFromTrashToDeckAndShuffle: true のときシャッフルせず持ち主の山札の一番下へ置く。"
+        + "G007-125 Anti Federation Group 等。")]
+    public bool returnFromTrashToDeckBottom;
+
+    [Tooltip(
         "対象ユニットのカード名に含む文字列（部分一致・大小無視）。"
         + "Shining Gundam / シャイニングガンダム 等は相互許容。空なら名前条件なし。")]
     public string targetCardNameContains;
+
+    [Tooltip(
+        "true のとき、発動元自身ではなく、EX支払いでプレイした観測カード（コマンド）を"
+        + "トラッシュからセットする（GD04-021 ガンダム・ルブリス・ソーン）。")]
+    public bool mountPaidCardFromTrash;
 
     [Tooltip(
         "対象カード名に含むと候補から除外する文字列（部分一致・大小無視）。"
@@ -1887,6 +2079,11 @@ public class EffectData
     [Tooltip("ownerTotalLevelForAlternateValue 達成時の代替 value。")]
     public int alternateValueIfOwnerTotalLevelAtLeast;
 
+    [Tooltip(
+        "0 より大きいとき、このカードのプレイで EX リソースを1つ以上支払っていたら "
+        + "value の代わりにこの値を使う（GD04-108 地球の魔女：軽減2、EX支払いなら4）。")]
+    public int alternateValueIfPlayedWithEx;
+
     [Tooltip("true のときダメージを受けている（現在 HP < 最大 HP）ユニットのみ対象。")]
     public bool requireTargetDamaged;
 
@@ -1908,6 +2105,15 @@ public class EffectData
 
     [Tooltip("true のとき REST 状態のユニットのみ対象（武力介入等）。ACTIVE は候補にしない。")]
     public bool requireTargetIsRest;
+
+    [Tooltip("UntilEndOfTurn の ForceEnemyAttackTarget で、選んだユニット自身をこのターンの強制アタック先にする（GD04-107）。")]
+    public bool chosenUnitBecomesForcedAttackTarget;
+
+    [Tooltip("配備ベースの低Lv無効にユニットトークンを含める（GD04-123）。未指定はトークン以外のみ（プトレマイオス）。")]
+    public bool deployedBaseImmunityIncludesUnitTokens;
+
+    [Tooltip("配備ベースの低Lv無効をバトルダメージだけにする（GD04-123）。未指定は効果ダメージも止める。")]
+    public bool deployedBaseImmunityBattleDamageOnly;
 
     [Tooltip("true のとき ACTIVE のユニットのみ対象（REST は候補にしない）。")]
     public bool requireTargetIsNotRest;
@@ -1932,6 +2138,11 @@ public class EffectData
         "true のとき、現在相手ユニットとバトル中のユニットのみ対象"
         + "（GD03-102 特権階級等。シールド／ベース攻撃は含まない）。")]
     public bool requireTargetBattlingEnemyUnit;
+
+    [Tooltip(
+        "true のとき、現在バトル中の相手ユニットが《ブロッカー》を持つ味方ユニットのみ対象"
+        + "（GD07-111 等。シールド／ベース攻撃は含まない）。")]
+    public bool requireTargetBattlingEnemyHasBlocker;
 
     [Tooltip(
         "true のとき、効果源ユニット自身と現在バトル中の相手ユニットのみ対象"
@@ -2382,6 +2593,7 @@ public static class EffectDataExtensions
                 || effect.requireTargetHasHighMobility
                 || effect.requireTargetLacksHighMobility
                 || effect.requireTargetBattlingFriendlyBlocker
+                || effect.requireTargetBattlingEnemyHasBlocker
                 || effect.requireTargetBattlingSourceUnit);
     }
 
@@ -2991,6 +3203,18 @@ public static class EffectDataExtensions
             sb.Append(GameLocale.T("相手ユニットとバトル中", "battling an enemy Unit"));
         }
 
+        if (effect.requireTargetBattlingEnemyHasBlocker)
+        {
+            if (sb.Length > 0)
+            {
+                sb.Append(' ');
+            }
+
+            sb.Append(GameLocale.T(
+                "《ブロッカー》の相手とバトル中",
+                "battling an enemy Unit with Blocker"));
+        }
+
         if (effect.requireTargetBattlingFriendlyBlocker)
         {
             if (sb.Length > 0)
@@ -3348,6 +3572,15 @@ public static class EffectDataExtensions
             return true;
         }
 
+        // GD04-129 等: Damage の「自身」は配備ベースでも可（ユニット限定フィルタを通さない）。
+        if (effect.type == EffectType.Damage
+            && effect.target == TargetType.Self
+            && unit.Data.type == Type.Base
+            && unit.CurrentHp > 0)
+        {
+            return true;
+        }
+
         // ホタルビ等: Rest の「自身」は配備ベースでも可（ユニット限定フィルタを通さない）。
         if (effect.type == EffectType.Rest
             && effect.target == TargetType.Self
@@ -3500,6 +3733,18 @@ public static class EffectDataExtensions
         }
 
         if (effect.type == EffectType.MountPilotFromHand && !card.IsPilot())
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(effect.targetCardNameContains)
+            && !CardNameContainsMatcher.Matches(card.cardName, effect.targetCardNameContains.Trim()))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(effect.targetCardNameExcludes)
+            && CardNameContainsMatcher.MatchesExcludeNeedle(card.cardName, effect.targetCardNameExcludes.Trim()))
         {
             return false;
         }
@@ -3678,6 +3923,46 @@ public static class TimedEffectDataExtensions
         return timed != null
             && timed.activationConditions != null
             && timed.activationConditions.Count > 0;
+    }
+
+    /// <summary>
+    /// 【ターン1回】効果でレストになったとき、強制で自身をアクティブにする（GD04-041 スローネドライ）。
+    /// 能動レスト起動（レストして効果発動）にはしない。
+    /// </summary>
+    public static bool IsOnRestByEffectForcedActivateBlock(this TimedEffectData timed)
+    {
+        if (timed == null || timed.timing != EffectTiming.OnRest || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        if (string.Equals(
+                timed.effectsName,
+                "ActivateSelf_OnRestByEffect",
+                StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+        bool any = false;
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null)
+            {
+                continue;
+            }
+
+            if (effect.type != EffectType.Activate || effect.target != TargetType.Self)
+            {
+                return false;
+            }
+
+            any = true;
+        }
+
+        return any;
     }
 
     public static bool ShouldDeferActivationToRunTime(this TimedEffectData timed)
@@ -4171,7 +4456,8 @@ public static class TimedEffectDataExtensions
         // 自ターン／相手ターン盤面オーラは RefreshFieldOwnerTurnPassives で維持する（配備時ワンショットにしない）
         if (timed.IsFieldOwnerTurnStatPassiveBlock()
             || timed.IsFieldNotOwnerTurnStatPassiveBlock()
-            || timed.IsDuringLinkAllyFieldStatPassiveBlock())
+            || timed.IsDuringLinkAllyFieldStatPassiveBlock()
+            || timed.IsDuringLinkFeatureGrantBlock())
         {
             return false;
         }
@@ -4201,7 +4487,8 @@ public static class TimedEffectDataExtensions
 
         if (timed.IsPrintedKeywordMarkerBlock()
             || timed.IsReplaceFriendlyBaseRestWithSelfMarkerBlock()
-            || timed.IsAttackRequiresOwnerFeatureDeployThisTurnMarkerBlock())
+            || timed.IsAttackRequiresOwnerFeatureDeployThisTurnMarkerBlock()
+            || timed.IsForceNonTokenLowLevelDeployRestedMarkerBlock())
         {
             return false;
         }
@@ -4257,6 +4544,35 @@ public static class TimedEffectDataExtensions
             }
 
             if (effect.type != EffectType.CanOnlyAttackIfOwnerDeployedTargetFeatureUnitThisTurn)
+            {
+                return false;
+            }
+
+            any = true;
+        }
+
+        return any;
+    }
+
+    /// <summary>GD04-022 等。【リンク中】のレスト配備マーカー。配備時ワンショットにはしない。</summary>
+    public static bool IsForceNonTokenLowLevelDeployRestedMarkerBlock(this TimedEffectData timed)
+    {
+        if (timed == null || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+        bool any = false;
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null)
+            {
+                continue;
+            }
+
+            if (effect.type != EffectType.ForceNonTokenLowLevelUnitsDeployRested)
             {
                 return false;
             }
@@ -4532,6 +4848,25 @@ public static class TimedEffectDataExtensions
         return !timed.IsHandConditionalPassiveBlock();
     }
 
+    /// <summary>自分のコマンド【メイン】／【アクション】発動時（GD04-066）に解決するブロック。</summary>
+    public static bool IsOnOwnerCommandMainOrActionActivatedResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnOwnerCommandMainOrActionActivated
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
+    /// <summary>自分のユニット効果へ①以上支払ったとき（GD04-100）。効果本文は専用処理が読む。</summary>
+    public static bool IsOnOwnerPaidUnitEffectCostBlock(this TimedEffectData timed)
+    {
+        return timed != null && timed.timing == EffectTiming.OnOwnerPaidUnitEffectCost;
+    }
+
     /// <summary>味方ユニット配備時（OnAllyUnitDeployed）に解決するブロック。</summary>
     public static bool IsOnAllyUnitDeployedResolutionBlock(this TimedEffectData timed)
     {
@@ -4576,6 +4911,19 @@ public static class TimedEffectDataExtensions
     {
         if (timed == null
             || timed.timing != EffectTiming.OnThisBaseReceivedBattleDamage
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
+    /// <summary>相手ユニットにブロックされたとき（OnBlockedByEnemyUnit）に解決するブロック。</summary>
+    public static bool IsOnBlockedByEnemyUnitResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnBlockedByEnemyUnit
             || !timed.HasResolvedEffects())
         {
             return false;
@@ -4639,6 +4987,22 @@ public static class TimedEffectDataExtensions
     }
 
     /// <summary>
+    /// 味方ユニットが相手からダメージを受けたとき（OnAllyUnitDamagedByOpponent）。
+    /// GD04-018 等。鉄華団／テイワズ専用の効果ダメージ監視とは別。
+    /// </summary>
+    public static bool IsOnAllyUnitDamagedByOpponentResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnAllyUnitDamagedByOpponent
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
+    /// <summary>
     /// 自分のターン中、〔鉄華団〕／〔テイワズ〕の味方ユニットが効果ダメージを受けたとき
     /// （OnAllyUnitTookEffectDamage）。
     /// </summary>
@@ -4685,6 +5049,21 @@ public static class TimedEffectDataExtensions
     {
         if (timed == null
             || timed.timing != EffectTiming.OnEffectDamageTakenFromOpponent
+            || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        return !timed.IsHandConditionalPassiveBlock();
+    }
+
+    /// <summary>
+    /// このユニットが相手からダメージを受けるとき、そのダメージをその場で軽減するブロック。
+    /// </summary>
+    public static bool IsOnThisUnitReceivesDamageFromOpponentResolutionBlock(this TimedEffectData timed)
+    {
+        if (timed == null
+            || timed.timing != EffectTiming.OnThisUnitReceivesDamageFromOpponent
             || !timed.HasResolvedEffects())
         {
             return false;

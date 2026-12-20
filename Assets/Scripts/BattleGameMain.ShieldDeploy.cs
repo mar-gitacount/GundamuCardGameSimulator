@@ -57,6 +57,7 @@ public partial class BattleGameMain
             requiredLevel = GetOnActionRequiredLevelForConsume(command, side);
             if (cost <= 0)
             {
+                NoteCommandPlayedWithExResource(command, 0);
                 MarkOnActionOncePerTurnUsedIfNeeded(side, command);
                 return true;
             }
@@ -79,6 +80,7 @@ public partial class BattleGameMain
         }
 
         AfterLocalResourceConsumed(ToRuleSide(side), exToUse, command.Data);
+        NoteCommandPlayedWithExResource(command, exToUse);
         RecordPaidUnitEffectCostIfApplicable(side, command, cost);
         if (context == "OnAction")
         {
@@ -86,6 +88,17 @@ public partial class BattleGameMain
         }
 
         return true;
+    }
+
+    /// <summary>このプレイで EX を支払ったかを効果解決まで残す。</summary>
+    private static void NoteCommandPlayedWithExResource(CardController source, int exToUse)
+    {
+        if (source == null)
+        {
+            return;
+        }
+
+        source.SetPlayedWithExResource(exToUse > 0);
     }
 
     private struct BurstManualTargetStep
@@ -650,7 +663,11 @@ public partial class BattleGameMain
         bool skipDeployShieldFromHandOnBaseReplace = false,
         System.Action onComplete = null)
     {
-        if (ShouldSkipAutomaticEffectsInTestPlay())
+        bool allowOnRestForcedActivate = timing == EffectTiming.OnRest
+            && sourceCard != null
+            && sourceCard.Data != null
+            && HasTriggeredOnRestAbility(sourceCard.Data);
+        if (ShouldSkipAutomaticEffectsInTestPlay() && !allowOnRestForcedActivate)
         {
             onComplete?.Invoke();
             return;
@@ -678,6 +695,11 @@ public partial class BattleGameMain
                     continue;
                 }
 
+                if (timed.oncePerTurn && HasUsedPaidActivationThisTurn(ownerType, sourceCard, i))
+                {
+                    continue;
+                }
+
                 if (!EffectActivationEvaluator.AreTimedConditionsMet(timed, activationContext))
                 {
                     continue;
@@ -685,6 +707,7 @@ public partial class BattleGameMain
 
                 IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
                 bool deferRemainingInBlock = false;
+                bool appliedImmediate = false;
                 for (int j = 0; j < resolved.Count; j++)
                 {
                     EffectData effect = resolved[j];
@@ -761,11 +784,17 @@ public partial class BattleGameMain
                     if (!EffectRequiresManualUnitSelection(effect))
                     {
                         ApplyEffect(sourceCard, ownerType, effect);
+                        appliedImmediate = true;
                     }
                     else
                     {
                         pendingManualEffects.Add(effect);
                     }
+                }
+
+                if (timed.oncePerTurn && appliedImmediate)
+                {
+                    MarkPaidActivationUsedThisTurn(ownerType, sourceCard, i);
                 }
             }
 
@@ -931,6 +960,20 @@ public partial class BattleGameMain
 
             if (EffectRequiresManualUnitSelection(effect))
             {
+                List<CardController> preview = ResolveSelectableEffectTargets(sourceCard, ownerType, effect);
+                if (preview.Count == 0)
+                {
+                    Debug.Log(
+                        $"[TimedEffect] Manual selection skipped — no candidates "
+                        + $"(timing:{timing} cardId:{sourceCard?.Data?.id})");
+                    if (effect.abortRemainingChainOnSkip)
+                    {
+                        yield break;
+                    }
+
+                    continue;
+                }
+
                 manualIndex++;
                 yield return ApplyTimedEffectResolvedCoroutine(
                     sourceCard,

@@ -73,10 +73,33 @@ public static class EffectMagnitudeResolver
                 return CountDistinctTrashPilotOrCommandNamesWithFeature(effect, ctx);
             case EffectValueCountKind.TrashUnitCardsWithFeature:
                 return CountTrashUnitCardsWithFeature(effect, ctx);
+            case EffectValueCountKind.TrashUnitCardsWithFeaturePerEvery:
+                return CountTrashUnitCardsWithFeaturePerEvery(effect, ctx);
+            case EffectValueCountKind.OwnerTotalLevelPerEvery:
+                return CountOwnerTotalLevelPerEvery(effect, ctx);
+            case EffectValueCountKind.TrashCommandCardsWithFeature:
+                return CountTrashCommandCardsWithFeature(effect, ctx);
             case EffectValueCountKind.AliveUnits:
             default:
                 return CountAliveUnits(zone, effect, sourceCard, requireValueCountFeature: true);
         }
+    }
+
+    /// <summary>
+    /// プレイヤーのレベル（TotalLevel）を valueCountMinUnitLevel ごとに切り捨てた回数。
+    /// GD07-096：自分のLv.4につき。Lv.4〜7 なら 1、Lv.8 なら 2。場のユニットのレベル合計ではない。
+    /// </summary>
+    private static int CountOwnerTotalLevelPerEvery(EffectData effect, EffectActivationContext ctx)
+    {
+        if (ctx == null || ctx.OwnerTotalLevel < 0)
+        {
+            return 0;
+        }
+
+        int every = effect != null && effect.valueCountMinUnitLevel > 0
+            ? effect.valueCountMinUnitLevel
+            : 4;
+        return ctx.OwnerTotalLevel / every;
     }
 
     private static int CountNonNullCards(IReadOnlyList<CardController> cards)
@@ -138,6 +161,11 @@ public static class EffectMagnitudeResolver
         {
             CardController c = cards[i];
             if (!IsAliveUnit(c) || !c.IsRestState || ShouldExcludeSource(c, effect, sourceCard))
+            {
+                continue;
+            }
+
+            if (HasValueCountFeatureFilter(effect) && !MatchesAnyValueCountFeature(c, effect))
             {
                 continue;
             }
@@ -276,6 +304,24 @@ public static class EffectMagnitudeResolver
         return false;
     }
 
+    /// <summary>トラッシュの〔特徴〕コマンドカード枚数。同名も1枚ずつ。パイロット単体は含めない。</summary>
+    private static int CountTrashCommandCardsWithFeature(EffectData effect, EffectActivationContext ctx)
+    {
+        if (effect == null || ctx == null || !HasValueCountFeatureFilter(effect))
+        {
+            return 0;
+        }
+
+        List<CardFeatureData> features = CollectValueCountFeatures(effect);
+        if (features.Count == 0)
+        {
+            return 0;
+        }
+
+        IReadOnlyList<int> trashIds = ResolveTrashIds(ctx, effect.valueCountBoardSide);
+        return TrashCardQuery.CountCommandCardsWithAnyFeature(trashIds, features);
+    }
+
     /// <summary>トラッシュの〔特徴〕ユニットカード枚数（パイロット／コマンドは含めない）。</summary>
     private static int CountTrashUnitCardsWithFeature(EffectData effect, EffectActivationContext ctx)
     {
@@ -292,6 +338,18 @@ public static class EffectMagnitudeResolver
 
         IReadOnlyList<int> trashIds = ResolveTrashIds(ctx, effect.valueCountBoardSide);
         return TrashCardQuery.CountUnitCardsWithAnyFeature(trashIds, features);
+    }
+
+    /// <summary>トラッシュの〔特徴〕ユニット枚数 ÷ every（切り捨て）。every は valueCountMinUnitLevel。</summary>
+    private static int CountTrashUnitCardsWithFeaturePerEvery(EffectData effect, EffectActivationContext ctx)
+    {
+        int every = effect != null ? effect.valueCountMinUnitLevel : 0;
+        if (every <= 0)
+        {
+            return 0;
+        }
+
+        return CountTrashUnitCardsWithFeature(effect, ctx) / every;
     }
 
     private static int CountDistinctTrashPilotOrCommandNamesWithFeature(

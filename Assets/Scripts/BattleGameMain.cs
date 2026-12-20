@@ -111,6 +111,15 @@ public partial class BattleGameMain : MonoBehaviour
 
     /// <summary>「相手ユニットを攻撃」選択後、次にタップする相手ユニット。</summary>
     private CardController pendingUnitAttackAttacker;
+
+    /// <summary>GD04-107: このターン、残っているあいだ敵のアタック先になるユニット。</summary>
+    private readonly List<DestinedBattleAttackMark> _destinedBattleForcedTargets = new List<DestinedBattleAttackMark>(2);
+
+    private sealed class DestinedBattleAttackMark
+    {
+        public CardController Unit;
+        public PlayerType Owner;
+    }
     private CardController pendingOnAttackEffectResolvedAttacker;
     private bool isEndTurnFlowRunning;
     private bool isOnActionPopupOpen;
@@ -1706,8 +1715,12 @@ public partial class BattleGameMain : MonoBehaviour
                     ownerType == PlayerType.Player
                         ? Gundam2024RuleScript.PlayerSide.Enemy
                         : Gundam2024RuleScript.PlayerSide.Player);
-                bool forcedUnitAttack = HasForcedEnemyAttackTarget(ownerType, cardController);
-                bool allowShieldOrDirectAttack = !forcedUnitAttack
+                // GD04-107：相手がアタックするときはユニット攻撃だけ。シールド／直接攻撃は出さない。
+                bool destinedLocksAttack = HasLivingDestinedBattleTargetAgainst(ownerType);
+                bool forcedUnitAttack = destinedLocksAttack
+                    || HasForcedEnemyAttackTarget(ownerType, cardController);
+                bool allowShieldOrDirectAttack = !destinedLocksAttack
+                    && !forcedUnitAttack
                     && !cardController.CannotDirectAttackPlayerOrShield()
                     && (showShieldAttack || showDirectAttack);
 
@@ -1734,7 +1747,9 @@ public partial class BattleGameMain : MonoBehaviour
                 }
 
                 var unitAttackBtn = filterContent.CreateChildButton(
-                    HasForcedEnemyAttackTarget(ownerType, cardController)
+                    destinedLocksAttack
+                        ? "Attack Unit"
+                        : HasForcedEnemyAttackTarget(ownerType, cardController)
                         ? "Attack Unit (forced target)"
                         : cardController.HasAttackActiveEnemyAbility()
                         ? "Attack Unit (tap enemy unit)"
@@ -1953,6 +1968,21 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (IsTestPlayBattle())
         {
+            if (TryOpenHandDeployAlternateCostFlow(
+                    FilterPanel,
+                    filterContent,
+                    cardController,
+                    ownerType,
+                    ownerRule,
+                    ownerSide,
+                    closeBtnRect,
+                    handActionY,
+                    currentLevel,
+                    allowNormalDeploy: false))
+            {
+                handActionY -= 56f * 6f;
+            }
+
             TryEmbedTestPlayFreeHandDeployUi(
                 filterContent,
                 cardController,
@@ -2589,6 +2619,9 @@ public partial class BattleGameMain : MonoBehaviour
     void ExecuteTurnStartCore()
     {
         Debug.Log("ターン開始フェイズの処理を実行します。");
+        ClearGd04100UsesThisTurn();
+        ClearGd04129UsesThisTurn();
+        ClearOpponentDamageReductionUsesThisTurn();
         // ターン開始フェイズの具体的な処理をここに書く
         ClearPilotSetBattleDamageKillThisTurn();
         // 前ターンの効果ドロー記録を切る（オンライン相手ターン終了スキップ時の残留防止）。
@@ -2605,6 +2638,7 @@ public partial class BattleGameMain : MonoBehaviour
             gundamRule.BeginTurn();
             WithEffectDrawTurnFlagSuppressed(() => CardAddtoHand(cardGameRule, PlayerType.Player));
             SyncResourceViewsFromRule(Gundam2024RuleScript.PlayerSide.Player);
+            NotifyLocalPlayerResourceSnapshotAfterCost();
             Debug.Log($"[ドロー] プレイヤーのターン開始ドロー1枚。LV:{gundamRule.Player.level} Resource:{gundamRule.Player.resource}");
             Debug.Log($"プレイヤーの現在のリソースポイント: {gundamRule.Player.resource}");
             PlayerresourcePointText.text = gundamRule.Player.resource.ToString();
@@ -3025,9 +3059,285 @@ public partial class BattleGameMain : MonoBehaviour
             }
 
             AppendForcedEnemyAttackTargetsFromHost(forced, host, attacker, attackerOwner, attackerCtx);
+            // GD04-107 は選択時だけレストを見る。残っているユニットはレストでなくてもアタック先に固定する。
+            if (host.HasForcedAttackTargetUntilEndOfTurn
+                && host.CurrentHp > 0
+                && !forced.Contains(host))
+            {
+                forced.Add(host);
+            }
+        }
+
+        // 選んだユニットが残っているあいだは、それ以外の強制先もシールドも選べない。
+        var destinedOnly = new List<CardController>(2);
+        AppendDestinedBattleForcedTargets(destinedOnly, attackerOwner);
+        if (destinedOnly.Count > 0)
+        {
+            return destinedOnly;
         }
 
         return forced;
+    }
+
+    /// <summary>GD04-107 で選んだユニットを、このターンの強制アタック先として控える。</summary>
+    private void RegisterDestinedBattleForcedTarget(CardController unit, PlayerType owner)
+    {
+        CardController live = ResolveLivingDeployedUnit(unit);
+        if (live == null
+            && unit != null
+            && unit.Data != null
+            && unit.Data.IsUnitLike()
+            && unit.CurrentHp > 0)
+        {
+            live = unit;
+        }
+
+        if (live == null)
+        {
+            return;
+        }
+
+        live.SetForcedAttackTargetUntilEndOfTurn();
+        PublishDestinedBattleForcedTarget(live);
+        for (int i = 0; i < _destinedBattleForcedTargets.Count; i++)
+        {
+            if (IsSameBattleUnit(_destinedBattleForcedTargets[i].Unit, live))
+            {
+                _destinedBattleForcedTargets[i].Unit = live;
+                _destinedBattleForcedTargets[i].Owner = owner;
+                return;
+            }
+        }
+
+        _destinedBattleForcedTargets.Add(new DestinedBattleAttackMark
+        {
+            Unit = live,
+            Owner = owner
+        });
+    }
+
+    /// <summary>選んだユニットを相手クライアントへ送り、相手のアタック一覧を同じ1体に絞る。</summary>
+    private void PublishDestinedBattleForcedTarget(CardController unit)
+    {
+        if (unit == null || !IsOnlineBattle() || _applyingRemoteBattleAction)
+        {
+            return;
+        }
+
+        bool ownedBatch = !_onlineEffectSyncActive;
+        QueueOnlineDestinedBattleForcedTarget(unit);
+        if (ownedBatch)
+        {
+            FlushOnlineEffectSyncBatch();
+        }
+    }
+
+    /// <summary>攻撃者から見て、宿命の戦いで選んだユニットがまだ場にいるか。</summary>
+    private bool HasLivingDestinedBattleTargetAgainst(PlayerType attackerOwner)
+    {
+        PruneDestinedBattleForcedTargets();
+        for (int i = 0; i < _destinedBattleForcedTargets.Count; i++)
+        {
+            DestinedBattleAttackMark mark = _destinedBattleForcedTargets[i];
+            if (mark.Owner != attackerOwner && IsDestinedMarkStillInPlay(mark.Unit))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsDestinedMarkStillInPlay(CardController unit)
+    {
+        if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        if (IsLivingDeployedFieldUnit(unit) && !IsNestedUnderAnotherFieldUnit(unit))
+        {
+            return true;
+        }
+
+        return playerBattleZoneCards.Contains(unit) || enemyBattleZoneCards.Contains(unit);
+    }
+
+    private CardController ResolveLivingDeployedUnit(CardController unit)
+    {
+        if (IsLivingDeployedFieldUnit(unit) && !IsNestedUnderAnotherFieldUnit(unit))
+        {
+            return unit;
+        }
+
+        int instanceId = unit != null ? unit.BattleInstanceId : 0;
+        if (instanceId <= 0)
+        {
+            return null;
+        }
+
+        CardController onPlayer = FindLivingDeployedUnitByInstanceId(cardGameRule, instanceId);
+        if (onPlayer != null)
+        {
+            return onPlayer;
+        }
+
+        return FindLivingDeployedUnitByInstanceId(enemyCardGameRule, instanceId);
+    }
+
+    private CardController FindLivingDeployedUnitByInstanceId(CardGameRule rule, int instanceId)
+    {
+        if (rule?.PlayerDeployPanel == null || instanceId <= 0)
+        {
+            return null;
+        }
+
+        CardController[] nested = rule.PlayerDeployPanel.GetComponentsInChildren<CardController>(true);
+        for (int i = 0; i < nested.Length; i++)
+        {
+            CardController candidate = nested[i];
+            if (candidate != null
+                && candidate.BattleInstanceId == instanceId
+                && IsLivingDeployedFieldUnit(candidate)
+                && !IsNestedUnderAnotherFieldUnit(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsLivingDeployedFieldUnit(CardController unit)
+    {
+        if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        bool onPlayer = cardGameRule?.PlayerDeployPanel != null
+            && unit.transform.IsChildOf(cardGameRule.PlayerDeployPanel);
+        bool onEnemy = enemyCardGameRule?.PlayerDeployPanel != null
+            && unit.transform.IsChildOf(enemyCardGameRule.PlayerDeployPanel);
+        return onPlayer || onEnemy;
+    }
+
+    private void PruneDestinedBattleForcedTargets()
+    {
+        for (int i = _destinedBattleForcedTargets.Count - 1; i >= 0; i--)
+        {
+            DestinedBattleAttackMark mark = _destinedBattleForcedTargets[i];
+            CardController resolved = ResolveLivingDeployedUnit(mark.Unit);
+            CardController unit = resolved != null ? resolved : mark.Unit;
+            if (!IsDestinedMarkStillInPlay(unit))
+            {
+                _destinedBattleForcedTargets.RemoveAt(i);
+                continue;
+            }
+
+            mark.Unit = unit;
+            unit.SetForcedAttackTargetUntilEndOfTurn();
+        }
+    }
+
+    /// <summary>
+    /// 攻撃者から見て、残っている GD04-107 の対象だけを強制アタック先へ足す。
+    /// バトルゾーン一覧から漏れていても配備枠を直接見る。
+    /// </summary>
+    private void AppendDestinedBattleForcedTargets(List<CardController> forced, PlayerType attackerOwner)
+    {
+        if (forced == null)
+        {
+            return;
+        }
+
+        AbsorbDeployedFieldUnitsIntoBattleZoneLists();
+        PruneDestinedBattleForcedTargets();
+        for (int i = 0; i < _destinedBattleForcedTargets.Count; i++)
+        {
+            DestinedBattleAttackMark mark = _destinedBattleForcedTargets[i];
+            CardController unit = mark.Unit;
+            if (mark.Owner == attackerOwner || !IsDestinedMarkStillInPlay(unit) || forced.Contains(unit))
+            {
+                continue;
+            }
+
+            forced.Add(unit);
+        }
+
+        CardGameRule defenderRule = attackerOwner == PlayerType.Player ? enemyCardGameRule : cardGameRule;
+        AppendFlaggedForcedTargetsFromDeployPanel(forced, defenderRule, attackerOwner);
+    }
+
+    private void AppendFlaggedForcedTargetsFromDeployPanel(
+        List<CardController> forced,
+        CardGameRule rule,
+        PlayerType attackerOwner)
+    {
+        if (forced == null || rule?.PlayerDeployPanel == null)
+        {
+            return;
+        }
+
+        CardController[] nested = rule.PlayerDeployPanel.GetComponentsInChildren<CardController>(true);
+        for (int i = 0; i < nested.Length; i++)
+        {
+            CardController unit = nested[i];
+            if (!IsLivingDeployedFieldUnit(unit)
+                || !unit.HasForcedAttackTargetUntilEndOfTurn
+                || IsNestedUnderAnotherFieldUnit(unit)
+                || !IsDestinedBattleTargetForAttacker(attackerOwner, unit)
+                || forced.Contains(unit))
+            {
+                continue;
+            }
+
+            forced.Add(unit);
+            if (!DestinedBattleMarksContain(unit))
+            {
+                PlayerType defenderOwner = attackerOwner == PlayerType.Player
+                    ? PlayerType.Enemy
+                    : PlayerType.Player;
+                _destinedBattleForcedTargets.Add(new DestinedBattleAttackMark
+                {
+                    Unit = unit,
+                    Owner = defenderOwner
+                });
+            }
+        }
+    }
+
+    private bool DestinedBattleMarksContain(CardController unit)
+    {
+        for (int i = 0; i < _destinedBattleForcedTargets.Count; i++)
+        {
+            if (IsSameBattleUnit(_destinedBattleForcedTargets[i].Unit, unit))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsDestinedBattleTargetForAttacker(PlayerType attackerOwner, CardController unit)
+    {
+        if (!IsDestinedMarkStillInPlay(unit))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < _destinedBattleForcedTargets.Count; i++)
+        {
+            DestinedBattleAttackMark mark = _destinedBattleForcedTargets[i];
+            if (mark.Owner != attackerOwner && IsSameBattleUnit(mark.Unit, unit))
+            {
+                return true;
+            }
+        }
+
+        return unit.HasForcedAttackTargetUntilEndOfTurn
+            && ResolveCardOwner(unit.transform) != attackerOwner;
     }
 
     /// <summary>
@@ -3159,6 +3469,11 @@ public partial class BattleGameMain : MonoBehaviour
     /// <summary>強制攻撃対象が1体以上あるか（シールド／直接攻撃を封じる判定用）。</summary>
     private bool HasForcedEnemyAttackTarget(PlayerType attackerOwner, CardController attacker)
     {
+        if (HasLivingDestinedBattleTargetAgainst(attackerOwner))
+        {
+            return true;
+        }
+
         return CollectForcedEnemyAttackTargets(attackerOwner, attacker).Count > 0;
     }
 
@@ -3391,7 +3706,7 @@ public partial class BattleGameMain : MonoBehaviour
                 continue;
             }
 
-            if (!unit.HasBlockerAbility)
+            if (!unit.HasBlockerAbility && !AllyRestedUnitGrantsBlockerTo(unit, PlayerType.Player))
             {
                 continue;
             }
@@ -4255,6 +4570,8 @@ public partial class BattleGameMain : MonoBehaviour
             ClearTemporaryTurnEndRepairBonusesForAllInPlay();
             // アクション → リペアのあと、手札上限（10枚）まで捨てる（捨て札は相手に公開）
             yield return CoEnforceEndPhaseHandSizeLimit(endingTurnSide);
+            // オンラインは手番側だけここで解決し、相手側は相手クライアントが選ぶ。
+            yield return CoResolveGd04069EndPhaseActivates(endingTurnSide, includeOtherSide: !IsOnlineBattle());
         TriggerAllTimedEffectsForSide(endingTurnSide, EffectTiming.OnTurnEnd);
         yield return new WaitUntil(() => _unitActivatedByEffectWatchRunning <= 0);
         ClearPilotMountedThisTurnForSide(endingTurnSide);
@@ -4263,9 +4580,11 @@ public partial class BattleGameMain : MonoBehaviour
         ClearAttackActiveEnemyGrants(EffectDuration.UntilEndOfTurn);
         ClearNotDirectAttackGrants(EffectDuration.UntilEndOfTurn);
             ClearCannotBeChosenAsAttackGrants(EffectDuration.UntilEndOfTurn);
+        ClearForcedAttackTargetUntilEndOfTurnGrants();
             ClearFirstStrikeGrants(EffectDuration.UntilEndOfTurn);
             ClearHighMobilityUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearBattleDamageImmunityUntilEndOfTurnGrantsForAllInPlayUnits();
+            ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurnForAllInPlayUnits();
             ClearBreachUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearSuppressUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearCopiedKeywordsUntilEndOfTurnForAllInPlayUnits();
@@ -4275,6 +4594,9 @@ public partial class BattleGameMain : MonoBehaviour
             ClearOwnerAllyBattleDamageKillFeaturesThisTurn(endingTurnSide);
             ClearOwnerActivatedResourceByEffectThisTurn(endingTurnSide);
             ClearAllOwnerDrewWithEffectThisTurn();
+            ClearGd04069UnitEffectPayments();
+            ClearGd04100UsesThisTurn();
+            ClearGd04129UsesThisTurn();
             ClearObservedUnitWatches();
             ForceClearEffectChainObservationScope();
         DumpTurnResourceUsageLogs(endingTurnSide, "end turn");
@@ -4347,7 +4669,11 @@ public partial class BattleGameMain : MonoBehaviour
 
         // 相手盤 180° 時もレスト向きがずれないよう、毎回フリップ状態を取り直してから描画する
         targetRule.RefreshResourceBoardFlipState();
-        targetRule.ApplyExternalResourceState(state.TotalLevel, state.resource, state.exResource);
+        targetRule.ApplyExternalResourceState(
+            state.TotalLevel,
+            state.resource,
+            state.exResource,
+            state.restedExResource);
         ReconcileShieldStateWithZone(side);
         int shieldDisplayCount = targetRule.GetShieldZoneCardCount();
         targetRule.SetShieldCountDisplay(shieldDisplayCount);
@@ -4368,7 +4694,9 @@ public partial class BattleGameMain : MonoBehaviour
 
             if (ExresourcePointText != null)
             {
-                ExresourcePointText.text = state.exResource.ToString();
+                ExresourcePointText.text = state.restedExResource > 0
+                    ? $"{state.exResource}（レスト{state.restedExResource}）"
+                    : state.exResource.ToString();
             }
         }
     }
@@ -4545,6 +4873,12 @@ public partial class BattleGameMain : MonoBehaviour
     private readonly List<System.Action> _deferredOnDestroyedResolutions = new List<System.Action>();
 
     /// <summary>
+    /// 破壊を宣言した瞬間が所有者のターンだったか。
+    /// 了承待ちで破壊時効果が後から解決されても、印刷の「自分のターン中」は破壊時点で見る。
+    /// </summary>
+    private readonly Dictionary<EntityId, bool> _destroyDeclaredDuringOwnerTurn = new Dictionary<EntityId, bool>();
+
+    /// <summary>
     /// 【破壊時】パイロット効果の「このユニットの Lv 以下」比較用。
     /// 搭乗切り離し後も破壊されたホストの実効値を参照する（GD03-099 エマ・シーン等）。
     /// </summary>
@@ -4597,6 +4931,37 @@ public partial class BattleGameMain : MonoBehaviour
             Debug.LogWarning(
                 $"[Battle] Blocking choice/trash UI still open after {timeoutSeconds}s — continuing attack flow.");
         }
+    }
+
+    private void NoteDestroyDeclaredDuringOwnerTurn(CardController card, PlayerType ownerType)
+    {
+        if (card == null)
+        {
+            return;
+        }
+
+        _destroyDeclaredDuringOwnerTurn[card.GetEntityId()] = IsOwnerTurnForEffectActivation(ownerType);
+    }
+
+    private bool ResolveDestroyDeclaredDuringOwnerTurn(CardController card, PlayerType ownerType)
+    {
+        if (card != null
+            && _destroyDeclaredDuringOwnerTurn.TryGetValue(card.GetEntityId(), out bool declaredDuringOwnerTurn))
+        {
+            return declaredDuringOwnerTurn;
+        }
+
+        return IsOwnerTurnForEffectActivation(ownerType);
+    }
+
+    private void ClearDestroyDeclaredDuringOwnerTurn(CardController card)
+    {
+        if (card == null)
+        {
+            return;
+        }
+
+        _destroyDeclaredDuringOwnerTurn.Remove(card.GetEntityId());
     }
 
     private void BeginOnDestroyedLatencyHold()
@@ -4804,6 +5169,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         unitsPendingSendToTrash.Add(cardController);
         _pendingSendToTrashPipelines++;
+        NoteDestroyDeclaredDuringOwnerTurn(cardController, ownerType);
 
         PruneObservedUnitWatchesOnCardRemoved(cardController);
 
@@ -5467,7 +5833,7 @@ public partial class BattleGameMain : MonoBehaviour
         return true;
     }
 
-    private static bool TryApplyRestToUnit(CardController unit)
+    private bool TryApplyRestToUnit(CardController unit)
     {
         if (unit == null || unit.Data == null || unit.CurrentHp <= 0)
         {
@@ -5487,6 +5853,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         unit.SetAttackFlg(AttackFlg.False);
         unit.SetUnitRestVisual(true);
+        RefreshRestDependentFieldSelfStatPassives();
         return true;
     }
 
@@ -5516,9 +5883,9 @@ public partial class BattleGameMain : MonoBehaviour
         }
 
         bool canAttackOnDeployTurn = cardController.Data.CanAttackOnDeployTurn();
+        cardController.SetBattleStatOverlayVisible(true);
         cardController.SetAttackFlg(canAttackOnDeployTurn ? AttackFlg.True : AttackFlg.False);
         cardController.SetUnitRestVisual(false);
-        cardController.SetBattleStatOverlayVisible(true);
     }
 
     private void SendCardToField(CardController cardController, PlayerType ownerType, CardGameRule ownerRule)
@@ -5593,11 +5960,12 @@ public partial class BattleGameMain : MonoBehaviour
         if (cardController.Data.IsUnitLike())
         {
             cardController.ResetRuntimeStatsFromData();
-            ApplyUnitDeployFieldAttackState(cardController);
             AssignBattleInstanceIdIfNeeded(cardController);
+            ApplyUnitDeployFieldAttackState(cardController);
             ApplyPilotMountFieldAurasToDeployedUnit(cardController, ownerType);
             cardController.SetDeployedFromTrash(false);
-            restSelfOnPlayed = ShouldApplyOnPlayedRestSelfAtDeploy(cardController, ownerType);
+            restSelfOnPlayed = ShouldApplyOnPlayedRestSelfAtDeploy(cardController, ownerType)
+                || ShouldForceNonTokenLowLevelUnitDeployRested(cardController);
             if (restSelfOnPlayed)
             {
                 // 【配備時】自身 REST は PlayCard.deployAsRested で相手盤面へ載せる。
@@ -5970,6 +6338,8 @@ public partial class BattleGameMain : MonoBehaviour
                 StandRestingCardsInZone(rule.ShieldCardsContent.GetChild(i).GetComponent<CardController>());
             }
         }
+
+        RefreshConditionalBlockerAbilities();
     }
 
     private static void StandRestingCardsInZone(CardController card)
@@ -6046,6 +6416,24 @@ public partial class BattleGameMain : MonoBehaviour
         shieldStrikeAbortedAfterBlockInterrupt = false;
         attackFlowBlockRedirectCombatVoided = false;
         ClearAttackFlowContext();
+    }
+
+    private static bool IsForcedAttackTarget(List<CardController> forced, CardController target)
+    {
+        if (forced == null || target == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < forced.Count; i++)
+        {
+            if (IsSameBattleUnit(forced[i], target))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsSameBattleUnit(CardController a, CardController b)
@@ -6521,9 +6909,19 @@ public partial class BattleGameMain : MonoBehaviour
             attackFlowBlockRedirectFromShieldStrike = false;
         }
 
-        if (!CanAttackerTargetEnemyUnitForCombat(attacker, defender))
+        if (!CanAttackerTargetEnemyUnitForCombat(attacker, defender)
+            && !IsDestinedBattleTargetForAttacker(attackerOwner, defender))
         {
             Debug.Log("Only REST units can be attacked (unless attacker has AttackActiveEnemyUnit).");
+            CancelPendingUnitAttackFlow();
+            return;
+        }
+
+        var destinedAttackTargets = new List<CardController>(2);
+        AppendDestinedBattleForcedTargets(destinedAttackTargets, attackerOwner);
+        if (destinedAttackTargets.Count > 0 && !IsForcedAttackTarget(destinedAttackTargets, defender))
+        {
+            Debug.Log("This attack must target the unit chosen by Destined Battle.");
             CancelPendingUnitAttackFlow();
             return;
         }
@@ -6654,7 +7052,8 @@ public partial class BattleGameMain : MonoBehaviour
             return false;
         }
 
-        if (!CanAttackerTargetEnemyUnitForCombat(attacker, target))
+        bool destinedTarget = IsDestinedBattleTargetForAttacker(attackerOwner, target);
+        if (!destinedTarget && !CanAttackerTargetEnemyUnitForCombat(attacker, target))
         {
             return false;
         }
@@ -6665,7 +7064,10 @@ public partial class BattleGameMain : MonoBehaviour
         }
 
         // 新規のアタック先選択時のみ。宣言済みバトルの続行では見ない。
-        if (enforceCannotBeChosenAsAttackTarget && DoesUnitPreventBeingChosenAsAttackTarget(target))
+        // GD04-107 の対象は、残っているあいだ他の保護より優先してアタック先にする。
+        if (enforceCannotBeChosenAsAttackTarget
+            && !destinedTarget
+            && DoesUnitPreventBeingChosenAsAttackTarget(target))
         {
             return false;
         }
@@ -6673,7 +7075,7 @@ public partial class BattleGameMain : MonoBehaviour
         List<CardController> forced = CollectForcedEnemyAttackTargets(attackerOwner, attacker);
         if (forced.Count > 0)
         {
-            return forced.Contains(target);
+            return IsForcedAttackTarget(forced, target);
         }
 
         return true;
@@ -6829,8 +7231,19 @@ public partial class BattleGameMain : MonoBehaviour
             return;
         }
 
-        List<CardController> combatCandidates = CollectEnemyUnitAttackCombatCandidates(attackerOwner, attacker);
-        combatCandidates = FilterEnemyUnitAttackTargetsByForce(attackerOwner, attacker, combatCandidates);
+        // GD04-107：指定ユニットが残っているあいだ、一覧はそれだけ。他のレストユニットは載せない。
+        List<CardController> destinedOnly = new List<CardController>(2);
+        AppendDestinedBattleForcedTargets(destinedOnly, attackerOwner);
+        List<CardController> combatCandidates;
+        if (destinedOnly.Count > 0)
+        {
+            combatCandidates = destinedOnly;
+        }
+        else
+        {
+            combatCandidates = CollectEnemyUnitAttackCombatCandidates(attackerOwner, attacker);
+            combatCandidates = FilterEnemyUnitAttackTargetsByForce(attackerOwner, attacker, combatCandidates);
+        }
 
         List<CardController> selectable = new List<CardController>(combatCandidates.Count);
         List<CardController> blocked = new List<CardController>(2);
@@ -6842,7 +7255,8 @@ public partial class BattleGameMain : MonoBehaviour
                 continue;
             }
 
-            if (DoesUnitPreventBeingChosenAsAttackTarget(unit))
+            if (DoesUnitPreventBeingChosenAsAttackTarget(unit)
+                && !IsDestinedBattleTargetForAttacker(attackerOwner, unit))
             {
                 blocked.Add(unit);
             }
@@ -6885,6 +7299,12 @@ public partial class BattleGameMain : MonoBehaviour
             title.SetLocalizedText(
                 "アタック先の敵ユニットを選択（グレーは選択不可）",
                 "Select enemy unit to attack (grayed = locked)");
+        }
+        else if (destinedOnly.Count > 0)
+        {
+            title.SetLocalizedText(
+                "アタック先（指定されたユニットのみ）",
+                "Attack target (the chosen Unit only)");
         }
         else if (HasForcedEnemyAttackTarget(attackerOwner, attacker))
         {
@@ -6930,6 +7350,7 @@ public partial class BattleGameMain : MonoBehaviour
             if (itemCc != null)
             {
                 itemCc.SetUp(unit.Data, _ => { });
+                itemCc.ApplyFieldUnitPickPreview(unit);
             }
 
             GameObject statBg = new GameObject("StatBg", typeof(RectTransform), typeof(Image));
@@ -7994,6 +8415,7 @@ public partial class BattleGameMain : MonoBehaviour
                 if (itemCc != null && unit.Data != null)
                 {
                     itemCc.SetUp(unit.Data, _ => { });
+                    itemCc.ApplyFieldUnitPickPreview(unit);
                 }
 
                 continue;
@@ -8057,6 +8479,7 @@ public partial class BattleGameMain : MonoBehaviour
             if (itemCc != null && unit.Data != null)
             {
                 itemCc.SetUp(unit.Data, _ => handleSelect());
+                itemCc.ApplyFieldUnitPickPreview(unit);
             }
 
             btn.targetGraphic = baseImage;
@@ -8205,6 +8628,24 @@ public partial class BattleGameMain : MonoBehaviour
             return "Return to bottom of deck (tokens are destroyed · Lv0)";
         }
 
+        if (effect.type == EffectType.GrantBlockerUntilEndOfTurn)
+        {
+            if (effect.target.IsOpponentUnitTarget())
+            {
+                return effect.requireTargetIsNotRest
+                    ? GameLocale.T(
+                        "《ブロッカー》 — アクティブな相手ユニットを選択",
+                        "Grant <Blocker> — Choose an ACTIVE enemy Unit")
+                    : GameLocale.T(
+                        "《ブロッカー》 — 相手ユニットを選択",
+                        "Grant <Blocker> — Choose an enemy Unit");
+            }
+
+            return GameLocale.T(
+                "《ブロッカー》 — 味方ユニットを選択",
+                "Grant <Blocker> — Choose an ally Unit");
+        }
+
         return effect.target == TargetType.RestEnemyUnit
             ? "Select REST enemy unit"
             : "Select effect target unit";
@@ -8258,7 +8699,37 @@ public partial class BattleGameMain : MonoBehaviour
 
     private int ResolveEffectMagnitude(EffectData effect, PlayerType ownerType, CardController sourceCard)
     {
-        return EffectMagnitudeResolver.Resolve(effect, BuildActivationContext(ownerType, sourceCard), sourceCard);
+        int resolved;
+        if (effect != null
+            && effect.valueMode == EffectValueMode.MultiplyByBoardCount
+            && effect.valueCountKind == EffectValueCountKind.LastRestAppliedCount)
+        {
+            int per = Mathf.Max(0, Mathf.Abs(effect.value));
+            int total = per * Mathf.Max(0, _lastRestAppliedCount);
+            if (effect.valueScaleMaximum > 0)
+            {
+                total = Mathf.Min(total, effect.valueScaleMaximum);
+            }
+
+            resolved = total;
+        }
+        else
+        {
+            resolved = EffectMagnitudeResolver.Resolve(effect, BuildActivationContext(ownerType, sourceCard), sourceCard);
+        }
+
+        if (effect != null
+            && effect.alternateValueIfPlayedWithEx > 0
+            && sourceCard != null
+            && sourceCard.WasPlayedWithExResource)
+        {
+            Debug.Log(
+                $"[Effect] EX支払いで代替値 {resolved} → {effect.alternateValueIfPlayedWithEx} "
+                + $"card:{sourceCard.Data?.cardName}");
+            return effect.alternateValueIfPlayedWithEx;
+        }
+
+        return resolved;
     }
 
     /// <summary>手動選択の上限。scaleSelectMaxByBoardCount 時は白ブロッカー数など盤面カウント。</summary>
@@ -8271,6 +8742,19 @@ public partial class BattleGameMain : MonoBehaviour
         int max = effect.GetSelectMaxCount(candidateCount);
         if (effect == null)
         {
+            return max;
+        }
+
+        if (effect.selectMaxCountIfPlayedWithEx > 0
+            && sourceCard != null
+            && sourceCard.WasPlayedWithExResource)
+        {
+            max = effect.selectMaxCountIfPlayedWithEx;
+            if (candidateCount > 0 && candidateCount != int.MaxValue)
+            {
+                max = Mathf.Min(max, candidateCount);
+            }
+
             return max;
         }
 
@@ -8498,6 +8982,14 @@ public partial class BattleGameMain : MonoBehaviour
             return;
         }
 
+        // GD04-119：value 0 のため、後段の magnitude==0 打ち切りより前に付与する。
+        if (TryGrantChosenAllyIgnoreEnemyUnitEffectDamageUntilEndOfTurn(ownerType, effect, targets))
+        {
+            SetEffectChainLastPickedTargets(targets);
+            SyncAllResourceViewsFromRule();
+            return;
+        }
+
         if (effect != null && effect.type == EffectType.PreventNextStartPhaseActive)
         {
             BeginOnlineEffectSyncBatch(ownerType);
@@ -8671,6 +9163,25 @@ public partial class BattleGameMain : MonoBehaviour
             return;
         }
 
+        if (effect != null
+            && effect.type == EffectType.ForceEnemyAttackTarget
+            && effect.duration == EffectDuration.UntilEndOfTurn
+            && (effect.chosenUnitBecomesForcedAttackTarget || sourceCard?.Data?.id == 1000489))
+        {
+            if (targets != null)
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    RegisterDestinedBattleForcedTarget(targets[i], ownerType);
+                }
+            }
+
+            Debug.Log(
+                $"[ForceAttack] GD04-107 強制アタック先を登録 owner:{ownerType} "
+                + $"count:{targets?.Count ?? 0} card:{sourceCard?.Data?.id}");
+            return;
+        }
+
         int magnitude = ResolveEffectMagnitude(effect, ownerType, sourceCard);
         if (magnitude == 0
             && !effect.type.UsesTargetCountValue()
@@ -8799,7 +9310,7 @@ public partial class BattleGameMain : MonoBehaviour
                             effectSource: sourceCard);
                     }
 
-                    ApplyUnitDamageAndTrackChain(t, damageAmount);
+                    ApplyUnitDamageAndTrackChain(t, damageAmount, ownerType);
                     Debug.Log(
                         $"[EffectDamage][LocalAfter] closeCombat:{isCloseCombat} owner:{ownerType} "
                         + $"source:{FormatEffectDamageSourceDebugSnap(sourceCard)} "
@@ -8811,12 +9322,14 @@ public partial class BattleGameMain : MonoBehaviour
                         t,
                         hpBefore);
                     NotifyAllyUnitTookEffectDamageIfNeeded(t, hpBefore);
+                    NotifyAllyDamagedByOpponentIfNeeded(t, ownerType, hpBefore);
                     QueueOnlineUnitDamage(
                         t,
                         ResolveUnitKillSourceForTrash(sourceCard, t),
                         effectDmgTakenRequestId > 0 ? 1 : 0,
                         effectDmgTakenRequestId);
-                    if (t.CurrentHp <= 0)
+                    bool destroyedBase = FinishEffectDamageOnDeployedBaseIfNeeded(t);
+                    if (!destroyedBase && t.CurrentHp <= 0)
                     {
                         Debug.Log(
                             $"[EffectDamage][LocalDestroyQueue] closeCombat:{isCloseCombat} "
@@ -8863,6 +9376,18 @@ public partial class BattleGameMain : MonoBehaviour
                         apReducedRequestId);
                     break;
                 }
+                case EffectType.GrantNextBattleDamageReduction:
+                {
+                    int reduction = magnitude > 0 ? magnitude : (effect.value > 0 ? effect.value : 2);
+                    if (t.CurrentHp > 0)
+                    {
+                        t.AddNextBattleDamageReduction(reduction);
+                        Debug.Log(
+                            $"[NextBattleDmg] 選択 {t.Data.cardName}(id:{t.Data.id}) 次のバトルダメージ-{reduction}");
+                    }
+
+                    break;
+                }
                 case EffectType.BlockRedirect:
                     // BlockRedirect は戦闘フロー分岐で解釈するため、ここでは何もしない。
                     break;
@@ -8879,7 +9404,16 @@ public partial class BattleGameMain : MonoBehaviour
                     // AttackActiveEnemyUnit は攻撃対象判定で解釈するため、ここでは何もしない。
                     break;
                 case EffectType.ForceEnemyAttackTarget:
-                    // ForceEnemyAttackTarget は攻撃対象判定で解釈するため、ここでは何もしない。
+                    if (effect.duration == EffectDuration.UntilEndOfTurn
+                        && effect.chosenUnitBecomesForcedAttackTarget
+                        && t.Data.IsUnitLike()
+                        && t.CurrentHp > 0)
+                    {
+                        RegisterDestinedBattleForcedTarget(t, ownerType);
+                        Debug.Log(
+                            $"[ForceAttack] このターンの強制アタック先: {t.Data.cardName}(id:{t.Data.id})");
+                    }
+
                     break;
                 case EffectType.CannotBeChosenAsAttackTarget:
                     TryApplyCannotBeChosenAsAttackTargetMarker(effect, targets);
@@ -8906,6 +9440,8 @@ public partial class BattleGameMain : MonoBehaviour
                 case EffectType.ModifyTrashPrintedCostAndLevel:
                     break;
                 case EffectType.AllyEnemyEffectDamageImmunity:
+                    break;
+                case EffectType.ForceNonTokenLowLevelUnitsDeployRested:
                     break;
                 case EffectType.ThisDeployedBaseImmunityFromEnemyNonTokenUnitLevelOrLess:
                     break;
@@ -9011,6 +9547,10 @@ public partial class BattleGameMain : MonoBehaviour
         else if (effect.type == EffectType.ActivateResource)
         {
             ApplyActivateResourceEffect(sourceCard, ownerType, effect);
+        }
+        else if (effect.type == EffectType.ReturnMountedPilotToHand && effect.target.IsOpponentUnitTarget())
+        {
+            ApplyReturnSelectedEnemyPilotsToHand(targets);
         }
 
         // Activate は ApplyActivateEffect 内で、実際に REST→ACTIVE になった対象だけを保存する。
@@ -9139,6 +9679,16 @@ public partial class BattleGameMain : MonoBehaviour
         if (HasForcedEnemyAttackTarget(shieldAttackOwnerEarly, attacker))
         {
             Debug.Log("This unit must attack a forced enemy unit target (cannot attack shield/player).");
+            if (skipOnAttackSelection || attackFlowStrikeKind == AttackFlowStrikeKind.Shield)
+            {
+                ClearEndOfBattleCombatModifiers("forced target blocks shield");
+                ClearAttackFlowContext();
+                pendingUnitAttackAttacker = null;
+                pendingOnAttackEffectResolvedAttacker = null;
+                isShieldAttackResolving = false;
+                isAttackedSidePanelOpen = false;
+            }
+
             return;
         }
 
@@ -9367,6 +9917,7 @@ public partial class BattleGameMain : MonoBehaviour
                 && !skipAttackedSidePanelPause
                 && attackerOwner == PlayerType.Player
                 && !IsOnlineBattle()
+                && !IsTestPlayBattle()
                 && TryAutoApplyBlockRedirectFromAttack(
                     attackerOwner,
                     attacker,
@@ -9407,7 +9958,7 @@ public partial class BattleGameMain : MonoBehaviour
                 && !skipAttackedSidePanelPause
                 && !attackFlowBlockSelectionResolved
                 && attackFlowPipelinePhase != AttackFlowPipelinePhase.PostBlockOnAction
-                && attackerOwner == PlayerType.Enemy
+                && (attackerOwner == PlayerType.Enemy || IsTestPlayBattle())
                 && !IsOnlineBattle())
             {
                 attackFlowPipelinePhase = AttackFlowPipelinePhase.AwaitingBlockUi;
@@ -9504,7 +10055,9 @@ public partial class BattleGameMain : MonoBehaviour
                 return;
             }
 
-            // ユニット戦と同様、Self AP バフは盤面に残さず打撃時のみ加算
+            // ユニット戦と同様、Self AP バフは盤面に残さず打撃時のみ加算。
+            // 攻撃レスト後の REST 連動 AP（キュリオス等）も打撃に載せる。
+            RefreshRestDependentFieldSelfStatPassives();
             int shieldStrikeAp = Mathf.Max(
                 0,
                 GetUnitStrikeDamagePower(attacker) + ComputeOnAttackSelfApBonus(attacker, attackerOwner));
@@ -9950,6 +10503,13 @@ public partial class BattleGameMain : MonoBehaviour
             return false;
         }
 
+        if (HasForcedEnemyAttackTarget(ResolveCardOwner(attacker.transform), attacker))
+        {
+            logMessage = "[Attack] Forced attack target remains — shield strike cancelled.";
+            Debug.Log(logMessage);
+            return false;
+        }
+
         // 攻撃フロー所有者を優先（階層 ResolveCardOwner の誤判定で無効化が外れるのを防ぐ）
         PlayerType? attackerOwnerHint = attackFlowStrikeKind != AttackFlowStrikeKind.None
             ? attackFlowAttackerOwner
@@ -10101,6 +10661,7 @@ public partial class BattleGameMain : MonoBehaviour
         }
 
         unit.SetUnitRestVisual(true);
+        RefreshRestDependentFieldSelfStatPassives();
     }
 
     /// <summary>攻撃対象確定（宣言）時に攻撃権を消費してレストする。中断・不成立時も ACTIVE に戻さない。</summary>
@@ -10226,6 +10787,11 @@ public partial class BattleGameMain : MonoBehaviour
                 continue;
             }
 
+            if (timed.IsOnRestByEffectForcedActivateBlock())
+            {
+                continue;
+            }
+
             if (!timed.HasActivationConditions())
             {
                 return true;
@@ -10250,7 +10816,7 @@ public partial class BattleGameMain : MonoBehaviour
                 continue;
             }
 
-            if (timed.HasActivationConditions())
+            if (timed.HasActivationConditions() || timed.IsOnRestByEffectForcedActivateBlock())
             {
                 return true;
             }
@@ -10259,15 +10825,10 @@ public partial class BattleGameMain : MonoBehaviour
         return false;
     }
 
-    /// <summary>効果で REST したとき、自分ターン中なら OnRest 誘発を解決して完了まで待つ。</summary>
+    /// <summary>効果で REST したとき、OnRest 誘発（スローネドライの強制アクティブ等）を解決して完了まで待つ。</summary>
     private IEnumerator CoNotifyUnitRestedByEffect(CardController unit, PlayerType ownerType)
     {
         if (unit == null || unit.Data == null || !HasTriggeredOnRestAbility(unit.Data))
-        {
-            yield break;
-        }
-
-        if (ownerType != currentPlayerType)
         {
             yield break;
         }
@@ -10291,6 +10852,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         source.SetAttackFlg(AttackFlg.False);
         source.SetUnitRestVisual(true);
+        RefreshRestDependentFieldSelfStatPassives();
         int turnIndex = gundamRule != null ? gundamRule.TurnIndex : -1;
         onRestActivatedTurnByCard[source] = turnIndex;
         // TriggerCardEffects は手動選択効果を continue で捨てるため、コルーチン解決を使う。
@@ -10563,6 +11125,7 @@ public partial class BattleGameMain : MonoBehaviour
             && !skipAttackedSidePanelPause
             && attackerOwner == PlayerType.Player
             && !IsOnlineBattle()
+            && !IsTestPlayBattle()
             && TryAutoApplyBlockRedirectFromAttack(
                 attackerOwner,
                 attacker,
@@ -10580,7 +11143,7 @@ public partial class BattleGameMain : MonoBehaviour
             && !skipAttackedSidePanelPause
             && !attackFlowBlockSelectionResolved
             && attackFlowPipelinePhase != AttackFlowPipelinePhase.PostBlockOnAction
-            && attackerOwner == PlayerType.Enemy
+            && (attackerOwner == PlayerType.Enemy || IsTestPlayBattle())
             && !IsOnlineBattle())
         {
             CardController blockFlowAttacker = attacker;
@@ -10843,6 +11406,79 @@ public partial class BattleGameMain : MonoBehaviour
     }
 
     /// <summary>
+    /// ブロック確定後、交換ダメージの前に攻撃側ユニットと搭乗パイロットの
+    /// 【ブロックされたとき】を解決する。
+    /// </summary>
+    private void TryResolveOnBlockedByEnemyUnitEffects(
+        CardController attacker,
+        CardController blocker,
+        PlayerType attackerOwner)
+    {
+        if (attacker == null || blocker == null || attacker.Data == null || blocker.Data == null)
+        {
+            return;
+        }
+
+        EffectActivationContext ctx = new EffectActivationContext(
+            attackerOwner,
+            attacker,
+            playerBattleZoneCards,
+            enemyBattleZoneCards,
+            CollectHandControllers(cardGameRule),
+            CollectHandControllers(enemyCardGameRule),
+            isOwnerTurn: attackerOwner == currentPlayerType,
+            mountHostUnit: attacker,
+            mountedPilot: attacker.MountedPilot,
+            battlingEnemyUnit: blocker);
+
+        ResolveOnBlockedByEnemyUnitFromCard(attacker, attackerOwner, ctx);
+        CardController pilot = attacker.MountedPilot;
+        if (pilot != null && pilot.Data != null)
+        {
+            ResolveOnBlockedByEnemyUnitFromCard(pilot, attackerOwner, ctx);
+        }
+    }
+
+    private void ResolveOnBlockedByEnemyUnitFromCard(
+        CardController source,
+        PlayerType ownerType,
+        EffectActivationContext ctx)
+    {
+        if (source == null || source.Data == null || source.Data.timedEffects == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < source.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = source.Data.timedEffects[i];
+            if (timed == null || !timed.IsOnBlockedByEnemyUnitResolutionBlock())
+            {
+                continue;
+            }
+
+            if (!EffectActivationEvaluator.AreTimedConditionsMet(timed, ctx))
+            {
+                Debug.Log(
+                    $"[OnBlocked] 条件未達: {source.Data.cardName}(id:{source.Data.id}) "
+                    + $"blocker:{ctx?.BattlingEnemyUnit?.Data?.cardName}");
+                continue;
+            }
+
+            IReadOnlyList<EffectData> effects = timed.GetResolvedEffects();
+            for (int e = 0; e < effects.Count; e++)
+            {
+                if (effects[e] == null)
+                {
+                    continue;
+                }
+
+                ApplyEffect(source, ownerType, effects[e]);
+            }
+        }
+    }
+
+    /// <summary>
     /// ブロックリダイレクト後のユニット戦。通常攻撃ルール（REST 対象のみ等）を迂回し、
     /// 攻撃者とブロッカーの双方が必ずレスト＋相互ダメージ（最低 1）になる。
     /// OnAction は <see cref="TryResolveBlockRedirectUnitCombatWithOnActionSteps"/> で先に処理する。
@@ -10923,6 +11559,9 @@ public partial class BattleGameMain : MonoBehaviour
             AttackFlowStrikeKind.UnitVsUnit,
             declaredDefenderForContext,
             attackFlowBlockRedirectUnit);
+
+        // 交換前に「ブロックされたとき」を解決する（GD04-088 トクワン）。
+        TryResolveOnBlockedByEnemyUnitEffects(attacker, blocker, attackerOwner);
 
         ResolveUnitVsUnitCombatStrikePowers(
             attacker,
@@ -11146,6 +11785,7 @@ public partial class BattleGameMain : MonoBehaviour
         ClearTimedStatModifiersForAllInPlayCards(EffectDuration.UntilEndOfBattle);
         ClearAttackActiveEnemyGrants(EffectDuration.UntilEndOfBattle);
         ClearBreachUntilEndOfBattleGrantsForAllInPlayUnits();
+        ClearFirstStrikeUntilEndOfBattleGrantsForAllInPlayUnits();
         ClearTheBlueGiantBattleDamageImmunityForAllInPlayUnits();
         ClearBattleDamageImmunityUntilEndOfBattleGrantsForAllInPlayUnits();
         ClearSuppressUntilEndOfBattleGrantsForAllInPlayUnits();
@@ -11304,6 +11944,9 @@ public partial class BattleGameMain : MonoBehaviour
         out int defenderStrikePower,
         bool applyOnAttackPairEffects = true)
     {
+        // 攻撃レスト後の【リンク中】REST 連動 AP（キュリオス等）を打撃確定前に載せる
+        RefreshRestDependentFieldSelfStatPassives();
+
         int defenderPowerBeforeOnAttackResolve = defender != null ? defender.CurrentPower : 0;
         int attackerPowerBeforeOnAttackResolve = attacker != null ? attacker.CurrentPower : 0;
 
@@ -11713,13 +12356,55 @@ public partial class BattleGameMain : MonoBehaviour
         }
 
         EffectActivationContext ctx = BuildActivationContext(defenderOwner, unit);
-        return unit.IsBlockerEligible(ctx);
+        return unit.IsBlockerEligible(ctx)
+            || unit.HasCopiedBlockerUntilEndOfTurn
+            || unit.HasBlockerAbility
+            || AllyRestedUnitGrantsBlockerTo(unit, defenderOwner);
+    }
+
+    /// <summary>
+    /// 防御側の生存ユニット。ゾーン一覧に無い相手盤面の実体も含める。
+    /// </summary>
+    private List<CardController> CollectDefenderFieldUnits(PlayerType attackerOwner)
+    {
+        AbsorbDeployedFieldUnitsIntoBattleZoneLists();
+        PlayerType defenderOwner = attackerOwner == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player;
+        List<CardController> units = GetAliveEnemyUnits(attackerOwner);
+        CardGameRule rule = defenderOwner == PlayerType.Player ? cardGameRule : enemyCardGameRule;
+        if (rule?.PlayerDeployPanel == null)
+        {
+            return units;
+        }
+
+        CardController[] nested = rule.PlayerDeployPanel.GetComponentsInChildren<CardController>(true);
+        if (nested == null)
+        {
+            return units;
+        }
+
+        for (int i = 0; i < nested.Length; i++)
+        {
+            CardController unit = nested[i];
+            if (unit == null
+                || unit.Data == null
+                || !unit.Data.IsUnitLike()
+                || unit.CurrentHp <= 0
+                || IsNestedUnderAnotherFieldUnit(unit)
+                || units.Contains(unit))
+            {
+                continue;
+            }
+
+            units.Add(unit);
+        }
+
+        return units;
     }
 
     private List<CardController> CollectSelectableBlockRedirectUnits(PlayerType attackerOwner)
     {
         PlayerType defenderOwner = attackerOwner == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player;
-        List<CardController> defenderUnits = GetAliveEnemyUnits(attackerOwner);
+        List<CardController> defenderUnits = CollectDefenderFieldUnits(attackerOwner);
         List<CardController> result = new List<CardController>();
         for (int i = 0; i < defenderUnits.Count; i++)
         {
@@ -11737,7 +12422,7 @@ public partial class BattleGameMain : MonoBehaviour
     private List<CardController> CollectBlockRedirectCapableUnits(PlayerType attackerOwner)
     {
         PlayerType defenderOwner = attackerOwner == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player;
-        List<CardController> defenderUnits = GetAliveEnemyUnits(attackerOwner);
+        List<CardController> defenderUnits = CollectDefenderFieldUnits(attackerOwner);
         List<CardController> result = new List<CardController>();
         for (int i = 0; i < defenderUnits.Count; i++)
         {
@@ -11747,7 +12432,9 @@ public partial class BattleGameMain : MonoBehaviour
                 continue;
             }
 
-            if (unit.HasBlockerAbility)
+            if (unit.HasBlockerAbility
+                || unit.HasCopiedBlockerUntilEndOfTurn
+                || AllyRestedUnitGrantsBlockerTo(unit, defenderOwner))
             {
                 result.Add(unit);
             }
@@ -11896,6 +12583,7 @@ public partial class BattleGameMain : MonoBehaviour
         if (itemCc != null)
         {
             itemCc.SetUp(unit.Data, _ => { });
+            itemCc.ApplyFieldUnitPickPreview(unit);
         }
 
         GameObject statBg = new GameObject("StatBg", typeof(RectTransform), typeof(Image));
@@ -12020,7 +12708,7 @@ public partial class BattleGameMain : MonoBehaviour
         {
             TextMeshProUGUI empty = root.CreateChildTextCustom("AttackedSideEmpty", UIAnchor.TopCenter, AttackFlowPopupContentWidth, 40);
             empty.text = enemyAttackingPlayer
-                ? "No blockers (isBlocker) on the battlefield"
+                ? "No ACTIVE blocker on the battlefield"
                 : "No blockers available";
             empty.fontSize = 18;
             empty.color = Color.white;
@@ -12037,15 +12725,19 @@ public partial class BattleGameMain : MonoBehaviour
                 }
 
                 bool canSelect = IsBlockRedirectReactionReady(unit, defenderOwner);
+                bool grantedThisTurn = unit.HasCopiedBlockerUntilEndOfTurn && !unit.Data.isBlocker;
                 Debug.Log(
                     $"[AttackedSidePanelList] index:{i} card:{unit.Data.cardName} AP:{unit.CurrentPower} HP:{unit.CurrentHp} "
-                    + $"{(unit.IsRestState ? "REST" : "ACTIVE")} selectable:{canSelect}");
+                    + $"{(unit.IsRestState ? "REST" : "ACTIVE")} selectable:{canSelect} granted:{grantedThisTurn}");
 
+                string status = canSelect
+                    ? (grantedThisTurn ? "(Can block · gained this turn)" : "(Can block)")
+                    : " (REST — cannot block)";
                 AppendDefensePanelUnitCard(
                     content,
                     unit,
                     canSelect,
-                    canSelect ? "(Can block)" : " (REST — cannot block)",
+                    status,
                     () =>
                     {
                         selectedDefender = unit;
@@ -12545,6 +13237,12 @@ public partial class BattleGameMain : MonoBehaviour
         return list;
     }
 
+    /// <summary>いまの攻撃フローの攻撃者か（ST03-011 のアタック時《高機動》判定用）。</summary>
+    public bool IsAttackFlowAttacker(CardController unit)
+    {
+        return IsSameBattleUnit(unit, attackFlowAttackerUnit);
+    }
+
     /// <summary>
     /// 条件付き《高機動》判定用。トラッシュ枚数条件（Val Walo 等）を評価できるコンテキストを返す。
     /// </summary>
@@ -12581,7 +13279,7 @@ public partial class BattleGameMain : MonoBehaviour
             ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             opponentHasDeployedBase: HasOpponentActiveBaseLayer(ownerType),
             ownerTotalLevel: ownerStateForHm != null ? ownerStateForHm.TotalLevel : -1,
-            ownerExResource: ownerStateForHm != null ? ownerStateForHm.exResource : -1,
+            ownerExResource: ownerStateForHm != null ? ownerStateForHm.TotalExResource : -1,
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType),
             ownerPaidUnitEffectCostThisTurn: GetPaidUnitEffectCostThisTurn(ownerType),
             ownerDrewWithEffectThisTurn: HasOwnerDrewWithEffectThisTurn(ownerType),
@@ -12604,7 +13302,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         Gundam2024RuleScript.PlayerState opponentState =
             ownerType == PlayerType.Player ? gundamRule.Enemy : gundamRule.Player;
-        return opponentState != null ? opponentState.exResource : -1;
+        return opponentState != null ? opponentState.TotalExResource : -1;
     }
 
     /// <summary>相手プレイヤーのシールド枚数。未解決時は -1。</summary>
@@ -12629,13 +13327,16 @@ public partial class BattleGameMain : MonoBehaviour
         return HasActiveDeployedBaseForRuleSide(ToRuleSide(opponent));
     }
 
-    private EffectActivationContext BuildActivationContext(PlayerType ownerType, CardController sourceCard)
+    private EffectActivationContext BuildActivationContext(
+        PlayerType ownerType,
+        CardController sourceCard,
+        CardController mountHostUnit = null)
     {
         Gundam2024RuleScript.PlayerState ownerState = ownerType == PlayerType.Player
             ? gundamRule.Player
             : gundamRule.Enemy;
 
-        return new EffectActivationContext(
+        EffectActivationContext ctx = new EffectActivationContext(
             ownerType,
             sourceCard,
             playerBattleZoneCards,
@@ -12643,6 +13344,7 @@ public partial class BattleGameMain : MonoBehaviour
             CollectHandControllers(cardGameRule),
             CollectHandControllers(enemyCardGameRule),
             isOwnerTurn: IsOwnerTurnForEffectActivation(ownerType),
+            mountHostUnit: mountHostUnit,
             observedCards: GetActiveObservedCardsForActivation(),
             ownerTrashCardIds: cardGameRule.GetTrashCardIds(),
             opponentTrashCardIds: enemyCardGameRule.GetTrashCardIds(),
@@ -12651,7 +13353,7 @@ public partial class BattleGameMain : MonoBehaviour
             ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             opponentHasDeployedBase: HasOpponentActiveBaseLayer(ownerType),
             ownerTotalLevel: ownerState.TotalLevel,
-            ownerExResource: ownerState.exResource,
+            ownerExResource: ownerState.TotalExResource,
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType),
             ownerPaidUnitEffectCostThisTurn: GetPaidUnitEffectCostThisTurn(ownerType),
             ownerDrewWithEffectThisTurn: HasOwnerDrewWithEffectThisTurn(ownerType),
@@ -12661,6 +13363,24 @@ public partial class BattleGameMain : MonoBehaviour
             opponentExResource: ResolveOpponentExResource(ownerType),
             ownerAllyBattleDamageKillFeatureIdsThisTurn:
                 GetOwnerAllyBattleDamageKillFeatureIdsThisTurn(ownerType));
+        ctx.CurrentAttackingUnit = ResolveCurrentAttackingUnit();
+        ctx.OwnerPaidOtherMilitiaOrDianaCounterUnitEffectThisTurn =
+            HasPaidOtherMilitiaOrDianaCounterUnitEffectThisTurn(ownerType, sourceCard);
+        return ctx;
+    }
+
+    /// <summary>攻撃宣言中のユニット。無ければ null。</summary>
+    private CardController ResolveCurrentAttackingUnit()
+    {
+        CardController attacker = attackFlowAttackerUnit != null
+            ? attackFlowAttackerUnit
+            : pendingUnitAttackAttacker;
+        if (attacker == null || attacker.Data == null || !attacker.Data.IsUnitLike() || attacker.CurrentHp <= 0)
+        {
+            return null;
+        }
+
+        return attacker;
     }
 
     /// <summary>
@@ -12692,7 +13412,7 @@ public partial class BattleGameMain : MonoBehaviour
         CardController mountedPilot = mountHost != null
             ? mountHost.MountedPilot
             : sourceCard != null ? sourceCard.MountedPilot : null;
-        return new EffectActivationContext(
+        EffectActivationContext actionCtx = new EffectActivationContext(
             ownerType,
             sourceCard,
             playerBattleZoneCards,
@@ -12713,7 +13433,7 @@ public partial class BattleGameMain : MonoBehaviour
             sourceAttackingEnemyPlayer: IsSourceAttackingEnemyPlayer(mountHost),
             battlingEnemyUnit: ResolveBattlingEnemyUnitFor(mountHost),
             ownerTotalLevel: ownerState != null ? ownerState.TotalLevel : -1,
-            ownerExResource: ownerState != null ? ownerState.exResource : -1,
+            ownerExResource: ownerState != null ? ownerState.TotalExResource : -1,
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType),
             ownerPaidUnitEffectCostThisTurn: GetPaidUnitEffectCostThisTurn(ownerType),
             ownerDrewWithEffectThisTurn: HasOwnerDrewWithEffectThisTurn(ownerType),
@@ -12723,6 +13443,8 @@ public partial class BattleGameMain : MonoBehaviour
             opponentExResource: ResolveOpponentExResource(ownerType),
             ownerAllyBattleDamageKillFeatureIdsThisTurn:
                 GetOwnerAllyBattleDamageKillFeatureIdsThisTurn(ownerType));
+        actionCtx.CurrentAttackingUnit = ResolveCurrentAttackingUnit();
+        return actionCtx;
     }
 
     /// <summary>OnAttack 効果の発動条件（搭乗パイロット等）評価用。攻撃ユニットの Mount 情報を明示する。</summary>
@@ -12739,7 +13461,7 @@ public partial class BattleGameMain : MonoBehaviour
         Gundam2024RuleScript.PlayerState ownerState = ownerType == PlayerType.Player
             ? gundamRule.Player
             : gundamRule.Enemy;
-        return new EffectActivationContext(
+        EffectActivationContext attackCtx = new EffectActivationContext(
             ownerType,
             attacker,
             playerBattleZoneCards,
@@ -12760,7 +13482,7 @@ public partial class BattleGameMain : MonoBehaviour
             sourceAttackingEnemyPlayer: IsSourceAttackingEnemyPlayer(attacker),
             battlingEnemyUnit: battlingEnemy,
             ownerTotalLevel: ownerState != null ? ownerState.TotalLevel : -1,
-            ownerExResource: ownerState != null ? ownerState.exResource : -1,
+            ownerExResource: ownerState != null ? ownerState.TotalExResource : -1,
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType),
             ownerPaidUnitEffectCostThisTurn: GetPaidUnitEffectCostThisTurn(ownerType),
             ownerDrewWithEffectThisTurn: HasOwnerDrewWithEffectThisTurn(ownerType),
@@ -12770,6 +13492,8 @@ public partial class BattleGameMain : MonoBehaviour
             opponentExResource: ResolveOpponentExResource(ownerType),
             ownerAllyBattleDamageKillFeatureIdsThisTurn:
                 GetOwnerAllyBattleDamageKillFeatureIdsThisTurn(ownerType));
+        attackCtx.CurrentAttackingUnit = ResolveCurrentAttackingUnit();
+        return attackCtx;
     }
 
     /// <summary>現在の攻撃フローがシールドではなく敵ユニットを対象にしているか。</summary>
@@ -13145,7 +13869,9 @@ public partial class BattleGameMain : MonoBehaviour
             || timing == EffectTiming.OnAllyUnitTookEffectDamage
             || timing == EffectTiming.OnThisUnitTookEffectDamage
             || timing == EffectTiming.OnThisUnitActivatedByEffect
-            || timing == EffectTiming.OnEffectDamageTakenFromOpponent)
+            || timing == EffectTiming.OnEffectDamageTakenFromOpponent
+            || timing == EffectTiming.OnAllyUnitDamagedByOpponent
+            || timing == EffectTiming.OnThisUnitReceivesDamageFromOpponent)
         {
             return;
         }
@@ -13410,6 +14136,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (unitBlocks.Count == 0 && pilotBlocks.Count == 0)
         {
+            RefreshAllFieldOwnerTurnPassives();
             NotifyAllyUnitLinked(ownerType, hostUnit, pilot, onComplete);
             return;
         }
@@ -13474,6 +14201,11 @@ public partial class BattleGameMain : MonoBehaviour
         {
             TimedEffectData timed = sourceCard.Data.timedEffects[i];
             if (timed == null || !IsMountResolutionBlock(timed, mountTiming))
+            {
+                continue;
+            }
+
+            if (timed.oncePerTurn && HasUsedPaidActivationThisTurn(ownerType, sourceCard, i))
             {
                 continue;
             }
@@ -13561,6 +14293,28 @@ public partial class BattleGameMain : MonoBehaviour
                 mountHostUnit,
                 mountPilot);
             return;
+        }
+
+        if (block.oncePerTurn && sourceCard.Data.timedEffects != null)
+        {
+            int timedIndex = sourceCard.Data.timedEffects.IndexOf(block);
+            if (timedIndex >= 0)
+            {
+                if (HasUsedPaidActivationThisTurn(ownerType, sourceCard, timedIndex))
+                {
+                    RunMountTimedBlocks(
+                        sourceCard,
+                        ownerType,
+                        blocks,
+                        blockIndex + 1,
+                        onComplete,
+                        mountHostUnit,
+                        mountPilot);
+                    return;
+                }
+
+                MarkPaidActivationUsedThisTurn(ownerType, sourceCard, timedIndex);
+            }
         }
 
         TryExecuteOnPlayedEffectChain(
@@ -13705,6 +14459,9 @@ public partial class BattleGameMain : MonoBehaviour
             return blocks;
         }
 
+        // 枠上にいるユニットが一覧から落ちていると「このユニット以外の〔特徴〕ユニット」を見落とす。
+        AbsorbDeployedFieldUnitsIntoBattleZoneLists();
+
         // GD06-129 フィフス・ルナ：シールドが1枚以上残っているときのみ Axis トークンを配備する。
         if (sourceCard.Data.id == FifthLunaCardId)
         {
@@ -13809,6 +14566,14 @@ public partial class BattleGameMain : MonoBehaviour
                 && mountedPilot.Data != null
                 && UnitLinkExtensions.HasValidLinkPilot(mountHost.Data, mountedPilot));
 
+        // 【リンク中】【破壊時】の「EXリソースがないなら」は、破壊解決時点の枚数で判定する。
+        // 未設定(-1)のままだと条件が常に不成立になる（GD04-086 ガルマ・ザビ）。
+        Gundam2024RuleScript.PlayerState ownerState = null;
+        if (gundamRule != null)
+        {
+            ownerState = ownerType == PlayerType.Player ? gundamRule.Player : gundamRule.Enemy;
+        }
+
         return new EffectActivationContext(
             ownerType,
             sourceCard,
@@ -13816,7 +14581,7 @@ public partial class BattleGameMain : MonoBehaviour
             enemyBattleZoneCards,
             CollectHandControllers(cardGameRule),
             CollectHandControllers(enemyCardGameRule),
-            isOwnerTurn: ownerType == currentPlayerType,
+            isOwnerTurn: ResolveDestroyDeclaredDuringOwnerTurn(sourceCard, ownerType),
             mountHostUnit: mountHost,
             mountedPilot: mountedPilot,
             observedCards: GetActiveObservedCardsForActivation(),
@@ -13835,6 +14600,7 @@ public partial class BattleGameMain : MonoBehaviour
             destroyedUnitWasLinked: destroyedUnitWasLinked,
             ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             opponentHasDeployedBase: HasOpponentActiveBaseLayer(ownerType),
+            ownerExResource: ownerState != null ? ownerState.TotalExResource : -1,
             ownerDeployedBase: GetDeployedBaseForRuleSide(ToRuleSide(ownerType)));
     }
 
@@ -13946,7 +14712,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (effect.type == EffectType.ReturnMountedPilotToHand)
         {
-            ApplyReturnMountedPilotToHandEffect(sourceCard, ownerType);
+            ApplyReturnMountedPilotToHandEffect(sourceCard, ownerType, effect);
             TryExecuteOnDestroyedEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
             return;
         }
@@ -14329,25 +15095,8 @@ public partial class BattleGameMain : MonoBehaviour
 
                 void RunManualSelection()
                 {
-                    // RecoverHp は1体適用。任意確認の Yes 後に選択 UI は出さない。
-                    if (effect.type == EffectType.RecoverHp)
-                    {
-                        CardController recoverTarget = candidates.Count == 1
-                            ? candidates[0]
-                            : null;
-                        if (recoverTarget != null)
-                        {
-                            ApplyEffectToSpecificTargets(
-                                sourceCard,
-                                beneficiary,
-                                effect,
-                                new List<CardController> { recoverTarget });
-                        }
-
-                        ContinueAfterManual();
-                        return;
-                    }
-
+                    // 撃破時の回復は、自身を含む〔A-Laws〕など候補が複数でも選択 UI で選ぶ。
+                    // ここで UI なし適用するとプレイヤー操作が拒否され、回復しない。
                     TryExecuteManualUnitSelectionEffect(
                         sourceCard,
                         beneficiary,
@@ -14384,7 +15133,8 @@ public partial class BattleGameMain : MonoBehaviour
         PlayerType ownerType,
         List<TimedEffectData> blocks,
         int blockIndex,
-        System.Action onComplete)
+        System.Action onComplete,
+        EffectActivationContext activationContext = null)
     {
         if (blocks == null || blockIndex >= blocks.Count)
         {
@@ -14393,10 +15143,18 @@ public partial class BattleGameMain : MonoBehaviour
         }
 
         TimedEffectData block = blocks[blockIndex];
-        EffectActivationContext activationContext = BuildActivationContext(ownerType, sourceCard);
-        if (!CanRunTimedBlockAtChainTime(block, activationContext, "OnPlayed"))
+        // 配備監視等は MountHost / ObservedCards 付きコンテキストを渡す。
+        // ここで作り直すと MountHostIsNotSource 等が落ちて効果が消える。
+        EffectActivationContext ctx = activationContext ?? BuildActivationContext(ownerType, sourceCard);
+        if (!CanRunTimedBlockAtChainTime(block, ctx, "OnPlayed"))
         {
-            RunOnPlayedTimedBlocks(sourceCard, ownerType, blocks, blockIndex + 1, onComplete);
+            RunOnPlayedTimedBlocks(
+                sourceCard,
+                ownerType,
+                blocks,
+                blockIndex + 1,
+                onComplete,
+                activationContext);
             return;
         }
 
@@ -14405,7 +15163,13 @@ public partial class BattleGameMain : MonoBehaviour
             ownerType,
             block.GetResolvedEffects(),
             0,
-            () => RunOnPlayedTimedBlocks(sourceCard, ownerType, blocks, blockIndex + 1, onComplete));
+            () => RunOnPlayedTimedBlocks(
+                sourceCard,
+                ownerType,
+                blocks,
+                blockIndex + 1,
+                onComplete,
+                activationContext));
     }
 
     private void TryExecuteOnPlayedEffectChain(
@@ -14580,6 +15344,25 @@ public partial class BattleGameMain : MonoBehaviour
         if (EffectRequiresManualUnitSelection(effect))
         {
             bool abortRemainingOnSkip = ShouldAbortRemainingOnPlayedEffectsWhenSkipped(sourceCard, effect);
+            if (TryBeginSelectEnemyBaseOrExDamage(
+                    sourceCard,
+                    ownerType,
+                    effect,
+                    () => TryExecuteOnPlayedEffectChain(sourceCard, ownerType, effects, index + 1, onDone),
+                    () =>
+                    {
+                        if (abortRemainingOnSkip)
+                        {
+                            onDone?.Invoke();
+                        }
+                        else
+                        {
+                            TryExecuteOnPlayedEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+                        }
+                    }))
+            {
+                return;
+            }
             // AllyOtherUnit 等で候補0（例: 95Sazabi 自身しかいない）なら UI を出さず終了
             List<CardController> preCandidates = ResolveSelectableEffectTargets(sourceCard, ownerType, effect);
             if (preCandidates.Count == 0
@@ -14652,14 +15435,54 @@ public partial class BattleGameMain : MonoBehaviour
             return;
         }
 
+        void ContinueAfterAutoApply()
+        {
+            if (ShouldAbortRemainingChainAfterManualUnitEffect(effect))
+            {
+                onDone?.Invoke();
+                return;
+            }
+
+            TryExecuteOnPlayedEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+        }
+
+        // Rest Self 等は選択 UI を出さないため、optionalPlayerConfirm をここで処理する（GD04-046）。
+        if (effect.optionalPlayerConfirm)
+        {
+            TryBeginOptionalConfirmedEffect(
+                sourceCard,
+                ownerType,
+                effect,
+                onAccepted: () => ApplyEffectRespectingLookAsync(
+                    sourceCard,
+                    ownerType,
+                    effect,
+                    ContinueAfterAutoApply),
+                onDeclined: () =>
+                {
+                    if (effect.abortRemainingChainOnSkip)
+                    {
+                        onDone?.Invoke();
+                    }
+                    else
+                    {
+                        TryExecuteOnPlayedEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+                    }
+                });
+            return;
+        }
+
         ApplyEffectRespectingLookAsync(
             sourceCard,
             ownerType,
             effect,
-            () => TryExecuteOnPlayedEffectChain(sourceCard, ownerType, effects, index + 1, onDone));
+            ContinueAfterAutoApply);
     }
 
-    private void ApplyUnitDamageAndTrackChain(CardController targetUnit, int damageAmount)
+    private void ApplyUnitDamageAndTrackChain(
+        CardController targetUnit,
+        int damageAmount,
+        PlayerType? damageSourceOwner = null)
     {
         if (targetUnit == null)
         {
@@ -14669,6 +15492,18 @@ public partial class BattleGameMain : MonoBehaviour
         // 対象を選んでダメージ効果を解決した時点でフラグを立てる。
         // 無効化・軽減で実ダメージ0でも、後続の自傷（鉄華団等）は「選択できれば」続行する。
             MarkEffectChainDealtDamage();
+
+        if (damageAmount > 0 && damageSourceOwner.HasValue)
+        {
+            PlayerType targetOwner = ResolveCardOwner(targetUnit.transform);
+            if (targetOwner != damageSourceOwner.Value)
+            {
+                damageAmount = ApplyOncePerTurnOpponentDamageReduction(
+                    targetUnit,
+                    damageSourceOwner.Value,
+                    damageAmount);
+            }
+        }
 
         if (damageAmount <= 0)
         {
@@ -14695,6 +15530,11 @@ public partial class BattleGameMain : MonoBehaviour
             return;
         }
 
+        if (TryBeginSelectEnemyBaseOrExDamage(sourceCard, ownerType, effect, onDone, skipAction))
+        {
+            return;
+        }
+
         // オンライン相手ミラー等：AI 自動選択で EffectSync 誤送信しない。
         // ローカル Player の防御誘発（Argama 等）は相手ターンでも選択 UI を出す。
         if (_applyingRemoteBattleAction && ownerType != PlayerType.Player)
@@ -14714,6 +15554,18 @@ public partial class BattleGameMain : MonoBehaviour
                 attackedTarget: null,
                 attackDestroyBlocked);
             RemoveUnitsFromList(candidates, attackDestroyBlocked);
+        }
+
+        if (effect.opponentChoosesTarget
+            && TryResolveOpponentChoosesUnitSelection(
+                sourceCard,
+                ownerType,
+                effect,
+                candidates,
+                onApplied: onDone,
+                onSkipped: skipAction))
+        {
+            return;
         }
 
         // 最高／最低ステータスが1体に決まるときは選択UIを待たず適用する。
@@ -15126,6 +15978,7 @@ public partial class BattleGameMain : MonoBehaviour
             if (preview != null)
             {
                 preview.SetUp(source.Data, _ => { });
+                preview.ApplyFieldUnitPickPreview(source);
             }
 
             Button sourceBlocker = sourceCardGo.GetComponent<Button>();
@@ -15159,6 +16012,7 @@ public partial class BattleGameMain : MonoBehaviour
             if (cc != null)
             {
                 cc.SetUp(candidate.Data, _ => { });
+                cc.ApplyFieldUnitPickPreview(candidate);
             }
 
             TextMeshProUGUI statLabel = go.CreateChildTextCustom(
@@ -15443,6 +16297,7 @@ public partial class BattleGameMain : MonoBehaviour
             GameObject go = Instantiate(CardImagePrefab, content);
             CardController cc = go.GetComponent<CardController>();
             cc?.SetUp(candidate.Data, _ => { });
+            cc?.ApplyFieldUnitPickPreview(candidate);
             TryAttachPairedPilotPickThumbnail(go, candidate, effect);
 
             TextMeshProUGUI statLabel = go.CreateChildTextCustom(
@@ -15773,6 +16628,58 @@ public partial class BattleGameMain : MonoBehaviour
     }
 
     /// <summary>
+    /// 現在バトル中の相手ユニットが《ブロッカー》を持つユニットのみ残す（GD07-111 等）。
+    /// </summary>
+    private void FilterToUnitsBattlingEnemyWithBlocker(List<CardController> targets, EffectData effect)
+    {
+        if (targets == null || effect == null || !effect.requireTargetBattlingEnemyHasBlocker)
+        {
+            return;
+        }
+
+        ResolveCurrentCombatPairForEffect(out CardController attacker, out CardController defender);
+        if (attacker == null
+            || defender == null
+            || attacker.Data == null
+            || defender.Data == null
+            || !attacker.Data.IsUnitLike()
+            || !defender.Data.IsUnitLike()
+            || attacker.CurrentHp <= 0
+            || defender.CurrentHp <= 0)
+        {
+            targets.Clear();
+            return;
+        }
+
+        PlayerType attackerOwner = ResolveBattleZoneUnitOwner(attacker);
+        PlayerType defenderOwner = ResolveBattleZoneUnitOwner(defender);
+        if (attackerOwner == defenderOwner)
+        {
+            targets.Clear();
+            return;
+        }
+
+        for (int i = targets.Count - 1; i >= 0; i--)
+        {
+            CardController unit = targets[i];
+            CardController enemy = null;
+            if (IsSameBattleUnit(unit, attacker))
+            {
+                enemy = defender;
+            }
+            else if (IsSameBattleUnit(unit, defender))
+            {
+                enemy = attacker;
+            }
+
+            if (enemy == null || !enemy.HasBlockerKeywordForEffectTarget())
+            {
+                targets.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>
     /// 《ブロッカー》を持つ味方ユニットと現在バトル中の相手ユニットのみ残す（GD02-118 等）。
     /// シールド／ベース攻撃は対象外。HP などの他条件は後続フィルタで見る。
     /// </summary>
@@ -16027,6 +16934,7 @@ public partial class BattleGameMain : MonoBehaviour
         FilterToUnitsBattlingFriendlyBlocker(targets, effect, battlingOwner);
         FilterToUnitsBattlingSourceUnit(targets, effect, sourceCard);
         FilterToUnitsBattlingEnemyUnit(targets, effect);
+        FilterToUnitsBattlingEnemyWithBlocker(targets, effect);
 
         if (!effect.HasTargetUnitFilter())
         {
@@ -16333,6 +17241,22 @@ public partial class BattleGameMain : MonoBehaviour
     // 効果を適用する
     private void ApplyEffect(CardController sourceCard, PlayerType ownerType, EffectData effect)
     {
+        if (effect != null
+            && effect.type == EffectType.GrantNextBattleDamageReduction
+            && !EffectRequiresManualUnitSelection(effect))
+        {
+            CardController host = ResolveEffectSourceBattleHost(sourceCard) ?? sourceCard;
+            int amount = effect.value > 0 ? effect.value : 2;
+            if (host != null)
+            {
+                host.AddNextBattleDamageReduction(amount);
+                Debug.Log(
+                    $"[NextBattleDmg] {host.Data?.cardName}(id:{host.Data?.id}) 次のバトルダメージ-{amount}");
+            }
+
+            return;
+        }
+
         if (effect != null && effect.type == EffectType.AttackActiveEnemyUnit)
         {
             if (effect.IsAttackActiveEnemyAllyGrant())
@@ -16483,8 +17407,12 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (effect.type == EffectType.MarkObservedUnit)
         {
-            Debug.LogWarning(
-                $"[Effect] MarkObservedUnit は手動選択後に適用してください (cardId:{sourceCard?.Data?.id})。");
+            // AllyAllUnits 等の自動対象は選択 UI を出さず、ここで監視を登録する。
+            List<CardController> markTargets = ResolveEffectTargets(sourceCard, ownerType, effect);
+            RegisterObservedUnitWatch(sourceCard, ownerType, effect, markTargets);
+            BeginOnlineEffectSyncBatch(ownerType);
+            FlushOnlineEffectSyncBatch();
+            SyncAllResourceViewsFromRule();
             return;
         }
 
@@ -16526,12 +17454,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (effect.type == EffectType.FirstStrike)
         {
-            int firstStrikeMagnitude = ResolveEffectMagnitude(effect, ownerType, sourceCard);
-            if (firstStrikeMagnitude == 0 && !effect.type.UsesTargetCountValue())
-            {
-                return;
-            }
-
+            // value=0 は「対象上限なし」のマーカー付与。量0としてスキップしない（GD07-111 等）。
             List<CardController> firstStrikeTargets = ResolveEffectTargets(sourceCard, ownerType, effect);
             if (TryApplyFirstStrikeMarker(effect, firstStrikeTargets))
             {
@@ -16740,6 +17663,10 @@ public partial class BattleGameMain : MonoBehaviour
                 ApplyExileFromTrashEffect(sourceCard, ownerType, effect);
                 break;
 
+            case EffectType.ActivateTrashSpecialMoveThenExile:
+                ApplyActivateTrashSpecialMoveThenExile(sourceCard, ownerType, effect, null);
+                break;
+
             case EffectType.ReturnFromTrashToDeckAndShuffle:
                 Debug.LogWarning(
                     $"[Effect] ReturnFromTrashToDeckAndShuffle は非同期チェーン経由で解決してください (cardId:{sourceCard?.Data?.id})。");
@@ -16818,7 +17745,7 @@ public partial class BattleGameMain : MonoBehaviour
                         + $"source:{FormatEffectDamageSourceDebugSnap(sourceCard)} "
                         + $"target:{FormatEffectDamageUnitDebugSnap(targetUnit)} "
                         + $"rawMagnitude:{magnitude} resolvedDamage:{damageAmount}");
-                    ApplyUnitDamageAndTrackChain(targetUnit, damageAmount);
+                    ApplyUnitDamageAndTrackChain(targetUnit, damageAmount, ownerType);
                     Debug.Log(
                         $"[EffectDamage][LocalAfter] closeCombat:{isCloseCombat} owner:{ownerType} "
                         + $"source:{FormatEffectDamageSourceDebugSnap(sourceCard)} "
@@ -16830,12 +17757,14 @@ public partial class BattleGameMain : MonoBehaviour
                         targetUnit,
                         hpBefore);
                     NotifyAllyUnitTookEffectDamageIfNeeded(targetUnit, hpBefore);
+                    NotifyAllyDamagedByOpponentIfNeeded(targetUnit, ownerType, hpBefore);
                     QueueOnlineUnitDamage(
                         targetUnit,
                         ResolveUnitKillSourceForTrash(sourceCard, targetUnit),
                         effectDmgTakenRequestId > 0 ? 1 : 0,
                         effectDmgTakenRequestId);
-                    if (targetUnit.CurrentHp <= 0)
+                    bool destroyedBase = FinishEffectDamageOnDeployedBaseIfNeeded(targetUnit);
+                    if (!destroyedBase && targetUnit.CurrentHp <= 0)
                     {
                         pendingEffectDamageTrash ??= new List<CardController>();
                         pendingEffectDamageTrash.Add(targetUnit);
@@ -16981,8 +17910,19 @@ public partial class BattleGameMain : MonoBehaviour
                 break;
 
             case EffectType.ForceEnemyAttackTarget:
-                // ForceEnemyAttackTarget は攻撃対象判定で解釈するため、ここでは何もしない。
-                Debug.Log($"[Effect] ForceEnemyAttackTarget marker by cardId:{sourceCard.Data.id}");
+                if (effect.duration == EffectDuration.UntilEndOfTurn
+                    && effect.chosenUnitBecomesForcedAttackTarget)
+                {
+                    for (int forceIndex = 0; forceIndex < targets.Count; forceIndex++)
+                    {
+                        RegisterDestinedBattleForcedTarget(targets[forceIndex], ownerType);
+                    }
+                }
+                else
+                {
+                    Debug.Log($"[Effect] ForceEnemyAttackTarget marker by cardId:{sourceCard.Data.id}");
+                }
+
                 break;
 
             case EffectType.CannotBeChosenAsAttackTarget:
@@ -17073,6 +18013,11 @@ public partial class BattleGameMain : MonoBehaviour
                 Debug.Log($"[Effect] AllyEnemyEffectDamageImmunity marker by cardId:{sourceCard.Data.id}");
                 break;
 
+            case EffectType.ForceNonTokenLowLevelUnitsDeployRested:
+                Debug.Log(
+                    $"[Effect] ForceNonTokenLowLevelUnitsDeployRested marker by cardId:{sourceCard?.Data?.id}");
+                break;
+
             case EffectType.ThisDeployedBaseImmunityFromEnemyNonTokenUnitLevelOrLess:
                 Debug.Log(
                     $"[Effect] ThisDeployedBaseImmunityFromEnemyNonTokenUnitLevelOrLess marker "
@@ -17147,7 +18092,7 @@ public partial class BattleGameMain : MonoBehaviour
                 break;
 
             case EffectType.ReturnMountedPilotToHand:
-                ApplyReturnMountedPilotToHandEffect(sourceCard, ownerType);
+                ApplyReturnMountedPilotToHandEffect(sourceCard, ownerType, effect);
                 break;
 
             case EffectType.DeployUnit:
@@ -17311,6 +18256,15 @@ public partial class BattleGameMain : MonoBehaviour
             return 0;
         }
 
+        if (!cannotCancel
+            && ShouldIgnoreEnemyUnitEffectDamageByChosenAllyGrant(
+                effectDamageTarget,
+                effectSourceOwner,
+                effectSourceCard))
+        {
+            return 0;
+        }
+
         int rawModifier = effectDamageTarget != null ? effectDamageTarget.CurrentEffectDamageModifier : 0;
         PlayerType? targetOwner = effectDamageTarget != null
             ? ResolveBattleZoneUnitOwner(effectDamageTarget)
@@ -17395,6 +18349,116 @@ public partial class BattleGameMain : MonoBehaviour
             effectSourceOwner,
             isTargetOwnerTurn,
             resolvedAmount);
+    }
+
+    /// <summary>
+    /// GD04-119：選んだ味方が、このターン中に相手ユニットからの効果ダメージを受けないか。
+    /// コマンド由来と自分側の効果ダメージは通す。搭乗パイロットの効果は、そのユニットの効果として扱う。
+    /// </summary>
+    private bool ShouldIgnoreEnemyUnitEffectDamageByChosenAllyGrant(
+        CardController effectDamageTarget,
+        PlayerType? effectSourceOwner,
+        CardController effectSourceCard)
+    {
+        if (effectDamageTarget == null
+            || !effectDamageTarget.IgnoresEnemyUnitEffectDamageUntilEndOfTurn
+            || !effectSourceOwner.HasValue
+            || !IsEnemyUnitEffectDamageSource(effectSourceCard, effectSourceOwner.Value, effectDamageTarget))
+        {
+            return false;
+        }
+
+        Debug.Log(
+            $"[EffectDamage] GD04-119 により相手ユニットの効果ダメージを無効 "
+            + $"target:{effectDamageTarget.Data?.cardName} source:{effectSourceCard?.Data?.cardName}");
+        return true;
+    }
+
+    /// <summary>効果ダメージの発生源が、対象から見て相手のユニット（またはその搭乗パイロット）か。</summary>
+    private bool IsEnemyUnitEffectDamageSource(
+        CardController effectSourceCard,
+        PlayerType effectSourceOwner,
+        CardController effectDamageTarget)
+    {
+        if (effectSourceCard == null || effectSourceCard.Data == null || effectDamageTarget == null)
+        {
+            return false;
+        }
+
+        PlayerType targetOwner = ResolveBattleZoneUnitOwner(effectDamageTarget);
+        if (targetOwner == effectSourceOwner)
+        {
+            return false;
+        }
+
+        if (effectSourceCard.Data.IsUnitLike())
+        {
+            return true;
+        }
+
+        if (!effectSourceCard.Data.IsPilot())
+        {
+            return false;
+        }
+
+        CardController host = ResolveEffectSourceBattleHost(effectSourceCard);
+        return host != null && host.Data != null && host.Data.IsUnitLike();
+    }
+
+    /// <summary>
+    /// GD04-119：選んだ味方へ、このターン中の相手ユニット効果ダメージ無効を付与する。
+    /// 場の常時パッシブ（UntilEndOfTurn 以外）はここでは扱わない。
+    /// </summary>
+    private bool TryGrantChosenAllyIgnoreEnemyUnitEffectDamageUntilEndOfTurn(
+        PlayerType ownerType,
+        EffectData effect,
+        List<CardController> targets)
+    {
+        if (effect == null
+            || effect.type != EffectType.AllyEnemyEffectDamageImmunity
+            || effect.duration != EffectDuration.UntilEndOfTurn
+            || effect.target != TargetType.AllyUnit)
+        {
+            return false;
+        }
+
+        bool ownedBatch = !_onlineEffectSyncActive;
+        if (ownedBatch)
+        {
+            BeginOnlineEffectSyncBatch(ownerType);
+        }
+
+        int granted = 0;
+        if (targets != null)
+        {
+            for (int i = 0; i < targets.Count; i++)
+            {
+                CardController unit = targets[i];
+                if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
+                {
+                    continue;
+                }
+
+                if (!effect.MatchesTargetUnitFilter(unit, null))
+                {
+                    continue;
+                }
+
+                unit.GrantIgnoreEnemyUnitEffectDamageUntilEndOfTurn();
+                QueueOnlineIgnoreEnemyUnitEffectDamageUntilEndOfTurn(unit);
+                granted++;
+                Debug.Log(
+                    $"[Effect] GD04-119 相手ユニット効果ダメージ無効を付与 "
+                    + $"unit:{unit.Data.cardName} owner:{ownerType}");
+            }
+        }
+
+        if (ownedBatch)
+        {
+            FlushOnlineEffectSyncBatch();
+        }
+
+        return granted > 0 || targets != null;
     }
 
     /// <summary>
@@ -17682,6 +18746,11 @@ public partial class BattleGameMain : MonoBehaviour
                 continue;
             }
 
+            if (result.Contains(c))
+            {
+                continue;
+            }
+
             result.Add(c);
         }
     }
@@ -17790,7 +18859,43 @@ public partial class BattleGameMain : MonoBehaviour
         ClearTimedStatModifiersForSide(PlayerType.Enemy, duration);
     }
 
-    /// <summary>AttackActiveEnemyUnit のランタイム付与を解除（UntilEndOfTurn / UntilEndOfBattle）。</summary>
+    /// <summary>GD04-107 の強制アタック先をターン終了で外す。</summary>
+    private void ClearForcedAttackTargetUntilEndOfTurnGrants()
+    {
+        _destinedBattleForcedTargets.Clear();
+        ClearForcedAttackTargetUntilEndOfTurnOnZone(playerBattleZoneCards);
+        ClearForcedAttackTargetUntilEndOfTurnOnZone(enemyBattleZoneCards);
+        ClearForcedAttackTargetFlagsOnDeployPanel(cardGameRule);
+        ClearForcedAttackTargetFlagsOnDeployPanel(enemyCardGameRule);
+    }
+
+    private static void ClearForcedAttackTargetFlagsOnDeployPanel(CardGameRule rule)
+    {
+        if (rule?.PlayerDeployPanel == null)
+        {
+            return;
+        }
+
+        CardController[] nested = rule.PlayerDeployPanel.GetComponentsInChildren<CardController>(true);
+        for (int i = 0; i < nested.Length; i++)
+        {
+            nested[i]?.ClearForcedAttackTargetUntilEndOfTurn();
+        }
+    }
+
+    private static void ClearForcedAttackTargetUntilEndOfTurnOnZone(List<CardController> zone)
+    {
+        if (zone == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            zone[i]?.ClearForcedAttackTargetUntilEndOfTurn();
+        }
+    }
+
     private void ClearAttackActiveEnemyGrants(EffectDuration duration)
     {
         if (duration != EffectDuration.UntilEndOfTurn && duration != EffectDuration.UntilEndOfBattle)
@@ -21656,7 +22761,7 @@ public partial class BattleGameMain : MonoBehaviour
             return;
         }
 
-        // トラッシュ除外が手動ユニット選択より先にある場合（ソロモン迎撃等）は除外完了まで待ってから続行する
+        // トラッシュ除外／山札戻しが手動ユニット選択より先にある場合は完了まで待ってから続行する
         if (TryBeginOnActionExileFromTrashPrefixChain(
                 side,
                 command,
@@ -21774,6 +22879,16 @@ public partial class BattleGameMain : MonoBehaviour
     }
 
     /// <summary>
+    /// OnAction で ExileFromTrash / ReturnFromTrash が手動ユニット選択より先にあるとき true。
+    /// </summary>
+    private static bool IsOnActionTrashPickPrefixEffect(EffectData e)
+    {
+        return e != null
+            && (e.type == EffectType.ExileFromTrash
+                || e.type == EffectType.ReturnFromTrashToDeckAndShuffle);
+    }
+
+    /// <summary>
     /// OnAction で ExileFromTrash が手動ユニット選択より先にあるとき true（除外 UI 完了後にダメージ等へ進む）。
     /// </summary>
     private bool TryBeginOnActionExileFromTrashPrefixChain(
@@ -21800,7 +22915,7 @@ public partial class BattleGameMain : MonoBehaviour
                 continue;
             }
 
-            if (exileIndex < 0 && e.type == EffectType.ExileFromTrash)
+            if (exileIndex < 0 && IsOnActionTrashPickPrefixEffect(e))
             {
                 exileIndex = i;
             }
@@ -21892,6 +23007,35 @@ public partial class BattleGameMain : MonoBehaviour
             EffectData effect = onActionEffects[i];
             if (effect == null)
             {
+                continue;
+            }
+
+            if (effect.type == EffectType.ReturnFromTrashToDeckAndShuffle)
+            {
+                bool returnFinished = false;
+                bool returnSucceeded = false;
+                ApplyReturnFromTrashToDeckAndShuffleEffect(
+                    command,
+                    side,
+                    effect,
+                    onComplete: () =>
+                    {
+                        returnSucceeded = true;
+                        returnFinished = true;
+                    },
+                    onSkipped: () => returnFinished = true);
+                yield return new WaitUntil(() => returnFinished);
+
+                if (!returnSucceeded && effect.abortRemainingChainOnSkip)
+                {
+                    Debug.Log(
+                        "[OnAction] ReturnFromTrash skipped — abort remaining "
+                        + $"(cardId:{command.Data.id})");
+                    EndOnDestroyedLatencyHold();
+                    FinishOnActionCommandAttempt(side, onDone, resolvedSuccessfully: false);
+                    yield break;
+                }
+
                 continue;
             }
 
@@ -22157,6 +23301,12 @@ public partial class BattleGameMain : MonoBehaviour
 
             // トラッシュ送付後に解決する
             if (effect.type == EffectType.MountSelfFromTrashAsPilot)
+            {
+                continue;
+            }
+
+            if (effect.type == EffectType.ReturnFromTrashToDeckAndShuffle
+                || effect.type == EffectType.ExileFromTrash)
             {
                 continue;
             }
@@ -22595,6 +23745,37 @@ public partial class BattleGameMain : MonoBehaviour
                 applyRedirect();
             }
         }
+        else if (effect.type == EffectType.ForceEnemyAttackTarget
+            && effect.duration == EffectDuration.UntilEndOfTurn
+            && (effect.chosenUnitBecomesForcedAttackTarget || command?.Data?.id == 1000489))
+        {
+            System.Action applyForceTarget = () =>
+            {
+                if (pickedTargets != null)
+                {
+                    for (int pi = 0; pi < pickedTargets.Count; pi++)
+                    {
+                        RegisterDestinedBattleForcedTarget(pickedTargets[pi], side);
+                    }
+                }
+
+                SetEffectChainLastPickedTargets(pickedTargets);
+                PlayerType attackerSide = side == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player;
+                Debug.Log(
+                    $"[ForceAttack] GD04-107 OnAction 登録 side:{side} "
+                    + $"picked:{FormatOnActionPickedTargetsSummary(pickedTargets)} "
+                    + $"相手のシールド攻撃を隠す:{HasLivingDestinedBattleTargetAgainst(attackerSide)}");
+            };
+
+            if (side == PlayerType.Player)
+            {
+                InvokePlayerManualUnitSelectionCallback(applyForceTarget);
+            }
+            else
+            {
+                applyForceTarget();
+            }
+        }
         else if (effect.type == EffectType.CannotBeChosenAsAttackTarget)
         {
             // 手動選択結果を直接付与（ApplyEffectToSpecificTargets のブロック経路を避ける）
@@ -22770,6 +23951,13 @@ public partial class BattleGameMain : MonoBehaviour
 
             if (next.selectionMode.IsUsePriorChainPickedTargetMode())
             {
+                if (ShouldSkipOnActionPriorChainEffect(command, side, next))
+                {
+                    Debug.Log(
+                        $"[OnAction] Remaining skip (prior chain) → {next.type} cardId:{command.Data.id}");
+                    continue;
+                }
+
                 TryExecutePriorChainPickedTargetEffect(command, side, next, () => { });
                 continue;
             }
@@ -22869,6 +24057,24 @@ public partial class BattleGameMain : MonoBehaviour
         }
 
         EffectActivationContext ctx = BuildOnActionActivationContext(side, source);
+        return !EffectActivationEvaluator.AreAllConditionsMet(effect.effectActivationConditions, ctx);
+    }
+
+    /// <summary>
+    /// 直前に選んだユニットを使う後続効果。リンクや特徴の条件は、その選択対象で判定する。
+    /// </summary>
+    private bool ShouldSkipOnActionPriorChainEffect(
+        CardController source,
+        PlayerType side,
+        EffectData effect)
+    {
+        if (effect == null || !effect.HasEffectActivationConditions())
+        {
+            return false;
+        }
+
+        EffectActivationContext ctx = BuildOnActionActivationContext(side, source)
+            .WithPriorChainPickedUnits(GetAliveEffectChainLastPickedTargets());
         return !EffectActivationEvaluator.AreAllConditionsMet(effect.effectActivationConditions, ctx);
     }
 
@@ -23091,16 +24297,25 @@ public partial class BattleGameMain : MonoBehaviour
             return false;
         }
 
-        if (!HasEffectTiming(cardController.Data, EffectTiming.OnMain)
-            || !CanExecuteOnMainCardNow(ownerType, cardController))
+        if (!CanExecuteOnMainCardNow(ownerType, cardController))
         {
             return false;
         }
 
-        Button mainBtn = filterPanel.CreateChildButton(FormatOnMainActivationButtonLabel(cardController, ownerType));
+        string mainLabel = FormatOnMainActivationButtonLabel(cardController, ownerType);
+        Button mainBtn = filterPanel.CreateChildButton(mainLabel);
         RectTransform mainRt = mainBtn.GetComponent<RectTransform>();
         mainRt.sizeDelta = new Vector2(280f, 50f);
         mainRt.anchoredPosition = new Vector2(0f, anchoredY);
+        LayoutElement mainLayout = mainBtn.gameObject.GetComponent<LayoutElement>();
+        if (mainLayout == null)
+        {
+            mainLayout = mainBtn.gameObject.AddComponent<LayoutElement>();
+        }
+
+        mainLayout.preferredWidth = 280f;
+        mainLayout.preferredHeight = 50f;
+        mainLayout.minHeight = 50f;
         CardController source = cardController;
         mainBtn.onClick.AddListener(() =>
         {
@@ -23323,11 +24538,24 @@ public partial class BattleGameMain : MonoBehaviour
                     sourceData,
                     deferredMountEffects,
                     0,
-                    () => TryExecuteOnMainBlocks(side, source, blocks, blockIndex + 1, onDone));
+                    () => TryExecutePendingPaidCommandMounts(
+                        side,
+                        sourceCardId,
+                        sourceData,
+                        () => TryExecuteOnMainBlocks(side, source, blocks, blockIndex + 1, onDone)));
                 yield break;
             }
+
+            TryExecutePendingPaidCommandMounts(
+                side,
+                sourceCardId,
+                sourceData,
+                () => TryExecuteOnMainBlocks(side, source, blocks, blockIndex + 1, onDone));
+            yield break;
                 }
 
+                int skippedCardId = source != null && source.Data != null ? source.Data.id : 0;
+                DiscardPendingPaidCommandMounts(side, skippedCardId);
                 TryExecuteOnMainBlocks(side, source, blocks, blockIndex + 1, onDone);
     }
 
@@ -23442,7 +24670,62 @@ public partial class BattleGameMain : MonoBehaviour
             return;
         }
 
+        if (effect.type == EffectType.ReturnFromTrashToDeckAndShuffle)
+        {
+            bool abortRemainingOnSkip = effect.abortRemainingChainOnSkip;
+            ApplyReturnFromTrashToDeckAndShuffleEffect(
+                source,
+                side,
+                effect,
+                onComplete: () => TryExecuteOnMainEffectChain(
+                    side, source, effects, index + 1, true, chainActivationContext, onDone),
+                onSkipped: () =>
+                {
+                    if (abortRemainingOnSkip)
+                    {
+                        Debug.Log(
+                            "[OnMain] ReturnFromTrash skipped — abort remaining chain "
+                            + $"(cardId:{source?.Data?.id})");
+                        _chooseOneCancelled = true;
+                        onDone?.Invoke();
+                        return;
+                    }
+
+                    TryExecuteOnMainEffectChain(
+                        side,
+                        source,
+                        effects,
+                        index + 1,
+                        activationCostAlreadyPaid,
+                        chainActivationContext,
+                        onDone);
+                });
+            return;
+        }
+
         // トラッシュ除外（ソロモン迎撃等）：「そうしたなら」は abortRemainingChainOnSkip で後続を打ち切る
+        // 〔超大国群〕1枚と〔国連〕1枚のように、特徴の違う除外が続くときは両方選んでからまとめて除外する。
+        if (effect.type == EffectType.ExileFromTrash
+            && TryGetFollowingPairedFeatureExile(effects, index, out EffectData pairedFeatureExile))
+        {
+            ApplyPairedFeatureExileFromTrash(
+                source,
+                side,
+                effect,
+                pairedFeatureExile,
+                onComplete: () => TryExecuteOnMainEffectChain(
+                    side, source, effects, index + 2, true, chainActivationContext, onDone),
+                onSkipped: () =>
+                {
+                    Debug.Log(
+                        "[OnMain] Paired ExileFromTrash skipped — abort remaining chain "
+                        + $"(cardId:{source?.Data?.id})");
+                    _chooseOneCancelled = true;
+                    onDone?.Invoke();
+                });
+            return;
+        }
+
         if (effect.type == EffectType.ExileFromTrash)
         {
             bool abortRemainingOnSkip = effect.abortRemainingChainOnSkip;
@@ -23614,6 +24897,45 @@ public partial class BattleGameMain : MonoBehaviour
                 TryExecuteOnMainEffectChain(
                     side, source, effects, index + 1, activationCostAlreadyPaid, chainActivationContext, onDone);
                 return;
+            }
+
+            if (effect.type == EffectType.MovePairedPilotToUnit)
+            {
+                BeginMovePairedPilotOnMain(
+                    source,
+                    side,
+                    effect,
+                    candidates,
+                    () => TryExecuteOnMainEffectChain(
+                        side,
+                        source,
+                        effects,
+                        index + 1,
+                        true,
+                        chainActivationContext,
+                        onDone),
+                    () =>
+                    {
+                        _chooseOneCancelled = true;
+                        onDone?.Invoke();
+                    });
+                return;
+            }
+
+            if (effect.opponentChoosesTarget)
+            {
+                System.Action continueChain = () => TryExecuteOnMainEffectChain(
+                    side, source, effects, index + 1, true, chainActivationContext, onDone);
+                if (TryResolveOpponentChoosesUnitSelection(
+                        source,
+                        side,
+                        effect,
+                        candidates,
+                        onApplied: continueChain,
+                        onSkipped: onDone))
+                {
+                    return;
+                }
             }
 
             if (side == PlayerType.Enemy)
@@ -23794,7 +25116,7 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (effect.type == EffectType.RedirectIncomingBattleDamage)
         {
-            return CollectIncomingBattleDamageRedirectCandidates(sourceCard, ownerType);
+            return CollectIncomingBattleDamageRedirectCandidates(sourceCard, ownerType, effect);
         }
 
         switch (effect.target)
@@ -23848,6 +25170,18 @@ public partial class BattleGameMain : MonoBehaviour
         TryAddOwnerDeployedBaseForFriendlyRestOrHeal(ownerType, effect, result);
 
         FilterSelectableEffectTargets(result, effect);
+        if (effect.type == EffectType.MovePairedPilotToUnit)
+        {
+            for (int i = result.Count - 1; i >= 0; i--)
+            {
+                CardController unit = result[i];
+                if (unit == null || !unit.CanMountPilot())
+                {
+                    result.RemoveAt(i);
+                }
+            }
+        }
+
         // AttackActiveEnemyUnit のステータス条件は「攻撃できる敵」用。
         // 付与候補は Feature に加え、valueCountMinUnitLevel>0 なら Lv 下限で絞る。
         if (effect.type != EffectType.AttackActiveEnemyUnit)
@@ -24044,6 +25378,28 @@ public partial class BattleGameMain : MonoBehaviour
             return GameLocale.T("対象を選択", "Select a target");
         }
 
+        if (effect.type == EffectType.MovePairedPilotToUnit)
+        {
+            return GameLocale.T(
+                "セット中のパイロットを付け替える〔AGEシステム〕ユニットを選ぶ",
+                "Choose an (AGE System) Unit to pair this Pilot with");
+        }
+
+        if (effect.type == EffectType.RedirectIncomingBattleDamage)
+        {
+            string featureLabel = effect.FormatTargetFeaturesLabel("・");
+            if (string.IsNullOrEmpty(featureLabel))
+            {
+                return GameLocale.T(
+                    "このバトル中、バトルダメージを代わりに受けるユニットを選ぶ",
+                    "Choose a Unit to take this Unit's battle damage this battle");
+            }
+
+            return GameLocale.T(
+                $"このバトル中、バトルダメージを代わりに受ける〔{featureLabel}〕のユニットを選ぶ",
+                $"Choose a ({featureLabel}) Unit to take this Unit's battle damage this battle");
+        }
+
         if (effect.requireTargetHasPilot && effect.type == EffectType.Destroy)
         {
             return GameLocale.T(
@@ -24211,6 +25567,17 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (effect.type == EffectType.GrantBlockerUntilEndOfTurn)
         {
+            if (effect.target.IsOpponentUnitTarget())
+            {
+                return effect.requireTargetIsNotRest
+                    ? GameLocale.T(
+                        "《ブロッカー》付与 — アクティブな相手ユニットを選んでもよい（レストにすることでアタック先をこのユニットにする）",
+                        "Grant <Blocker> — You may choose an active enemy Unit (by Resting, this Unit becomes the attack target)")
+                    : GameLocale.T(
+                        "《ブロッカー》付与 — 相手ユニットを選んでもよい（レストにすることでアタック先をこのユニットにする）",
+                        "Grant <Blocker> — You may choose an enemy Unit (by Resting, this Unit becomes the attack target)");
+            }
+
             return GameLocale.T(
                 "《ブロッカー》付与 — 味方ユニットを選んでもよい（レストにすることでアタック先をこのユニットにする）",
                 "Grant <Blocker> — You may choose an ally Unit (by Resting, this Unit becomes the attack target)");
@@ -24350,6 +25717,13 @@ public partial class BattleGameMain : MonoBehaviour
 
         if (effect.target == TargetType.AllyOtherUnit)
         {
+            if (effect.type == EffectType.Rest)
+            {
+                return GameLocale.T(
+                    $"このユニット以外のアクティブの味方をレスト{effect.FormatSelectCountRangeLabel()}（キャンセル可）",
+                    $"Rest other Active ally Unit(s){effect.FormatSelectCountRangeLabel()} (Cancel to skip)");
+            }
+
             return isAttackContext
                 ? GameLocale.T(
                     $"味方ユニット1体を選択（自身以外・{attackName} 攻撃中）",
@@ -24516,6 +25890,7 @@ public partial class BattleGameMain : MonoBehaviour
         EffectActivationContext chainActivationContext,
         System.Action onDone)
     {
+        int thinkWaitId = BeginOnlineEffectThinkWaitForLocalChoice();
         string effectSummary = effect != null
             ? $"OnMain {effect.type} / {effect.target} / 値:{effect.value}"
             : "OnMain";
@@ -24527,6 +25902,7 @@ public partial class BattleGameMain : MonoBehaviour
             null,
             picked =>
             {
+                EndOnlineEffectThinkWaitForLocalChoice(thinkWaitId);
                 if (picked == null)
                 {
                     _chooseOneCancelled = true;
@@ -24565,17 +25941,19 @@ public partial class BattleGameMain : MonoBehaviour
                     return;
                 }
 
-                TryExecuteOnMainEffectChain(
-                    side,
-                    source,
-                    allEffects,
-                    effectIndex + 1,
-                    true,
-                    chainActivationContext,
-                    onDone);
+                StartCoroutine(CoWaitUntilDestroyAndChoiceUiSettled(() =>
+                    TryExecuteOnMainEffectChain(
+                        side,
+                        source,
+                        allEffects,
+                        effectIndex + 1,
+                        true,
+                        chainActivationContext,
+                        onDone)));
             },
             () =>
             {
+                EndOnlineEffectThinkWaitForLocalChoice(thinkWaitId);
                 _chooseOneCancelled = true;
                 onDone?.Invoke();
             });
@@ -24652,6 +26030,7 @@ public partial class BattleGameMain : MonoBehaviour
             yield break;
         }
 
+        yield return CoWaitUntilDestroyAndChoiceUiSettled(null);
         TryExecuteOnMainEffectChain(
             side,
             source,
@@ -24749,11 +26128,15 @@ public partial class BattleGameMain : MonoBehaviour
                         commandData,
                         deferredMountEffects,
                         0,
-                        onComplete);
+                        () => TryExecutePendingPaidCommandMounts(
+                            side,
+                            sourceCardId,
+                            commandData,
+                            onComplete));
                     return;
                 }
 
-                onComplete?.Invoke();
+                TryExecutePendingPaidCommandMounts(side, sourceCardId, commandData, onComplete);
             });
             return;
         }
@@ -24786,30 +26169,31 @@ public partial class BattleGameMain : MonoBehaviour
             return false;
         }
 
-        if (!TimedStartsWithRestSelf(timed) || source.IsRestState)
+        CardController restTarget = ResolveEffectSourceBattleHost(source) ?? source;
+        if (!TimedStartsWithRestSelf(timed) || restTarget == null || restTarget.IsRestState)
         {
             return false;
         }
 
-        if (!TryApplyRestToUnit(source))
+        if (!TryApplyRestToUnit(restTarget))
         {
             return false;
         }
 
         bool ownedBatch = !_onlineEffectSyncActive;
-        QueueOnlineUnitRest(source);
+        QueueOnlineUnitRest(restTarget);
         if (ownedBatch)
         {
             FlushOnlineEffectSyncBatch();
         }
 
-        if (source.Data?.id == 1000669)
+        if (restTarget.Data?.id == 1000669)
         {
-            ArmLibraAfterRest(source, side);
+            ArmLibraAfterRest(restTarget, side);
         }
 
         Debug.Log(
-            $"[OnMain] Rest Self cost: {source.Data?.cardName}(id:{source.Data?.id}) side:{side}");
+            $"[OnMain] Rest Self cost: {restTarget.Data?.cardName}(id:{restTarget.Data?.id}) side:{side}");
         return true;
     }
 

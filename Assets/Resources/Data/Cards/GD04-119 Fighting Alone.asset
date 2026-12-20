@@ -31,13 +31,30 @@ MonoBehaviour:
   sourceTitle: 14
   filterType: 0
   color: 5
-  type: 2
+  type: 6
   battleZones: 0
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 12
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: AllyEnemyEffectDamageImmunity_NewtypePaired_UntilEOT
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
+  - timing: 8
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: AllyEnemyEffectDamageImmunity_NewtypePaired_UntilEOT
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 84c3e94b07a84590b8f0300afcd528ce, type: 2}
-  pilotIds: []
+  pilotIds:
+  - {fileID: 11400000, guid: a1726d07000000000000000000000172, type: 2}
   link: []
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1
@@ -47,7 +64,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

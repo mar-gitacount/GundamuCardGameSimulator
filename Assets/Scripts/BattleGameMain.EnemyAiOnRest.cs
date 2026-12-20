@@ -171,6 +171,7 @@ public partial class BattleGameMain
 
         source.SetAttackFlg(AttackFlg.False);
         source.SetUnitRestVisual(true);
+        RefreshRestDependentFieldSelfStatPassives();
         if (gundamRule != null)
         {
             onRestActivatedTurnByCard[source] = gundamRule.TurnIndex;

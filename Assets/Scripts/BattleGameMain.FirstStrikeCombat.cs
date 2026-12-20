@@ -31,6 +31,12 @@ public partial class BattleGameMain
         ClearMagicBulletOfDuskFirstStrikeGrants();
     }
 
+    private void ClearFirstStrikeUntilEndOfBattleGrantsForAllInPlayUnits()
+    {
+        ClearFirstStrikeUntilEndOfBattleGrantsOnZone(playerBattleZoneCards);
+        ClearFirstStrikeUntilEndOfBattleGrantsOnZone(enemyBattleZoneCards);
+    }
+
     private static void ClearFirstStrikeGrantsOnZone(System.Collections.Generic.List<CardController> zone)
     {
         if (zone == null)
@@ -41,6 +47,20 @@ public partial class BattleGameMain
         for (int i = 0; i < zone.Count; i++)
         {
             zone[i]?.ClearFirstStrikeUntilEndOfTurnGrants();
+        }
+    }
+
+    private static void ClearFirstStrikeUntilEndOfBattleGrantsOnZone(
+        System.Collections.Generic.List<CardController> zone)
+    {
+        if (zone == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            zone[i]?.ClearFirstStrikeUntilEndOfBattleGrants();
         }
     }
 
@@ -512,14 +532,52 @@ public partial class BattleGameMain
         }
 
         int hpBefore = recipient.CurrentHp;
+        PlayerType recipientOwner = ResolveCardOwner(recipient.transform);
+        PlayerType sourceOwner = damageSource != null
+            ? ResolveCardOwner(damageSource.transform)
+            : recipientOwner;
+        if (recipient.Data != null && recipient.Data.IsUnitLike())
+        {
+            int beforeNext = damage;
+            damage = recipient.ConsumeNextBattleDamageReduction(damage);
+            if (damage != beforeNext)
+            {
+                Debug.Log(
+                    $"[NextBattleDmg] {recipient.Data.cardName}(id:{recipient.Data.id}) "
+                    + $"{beforeNext} → {damage}");
+            }
+        }
+
+        if (damage <= 0)
+        {
+            return;
+        }
+
+        if (sourceOwner != recipientOwner)
+        {
+            damage = ApplyOncePerTurnOpponentDamageReduction(recipient, sourceOwner, damage);
+        }
+
+        if (damage <= 0)
+        {
+            return;
+        }
+
         recipient.ApplyDamage(damage);
         NoteCombatRedirectRecipientForOnlineSync(recipient, originalTarget);
+        if (recipient.Data != null
+            && recipient.Data.IsUnitLike()
+            && recipient.CurrentHp < hpBefore
+            && sourceOwner != recipientOwner)
+        {
+            NotifyAllyDamagedByOpponentIfNeeded(recipient, sourceOwner, hpBefore);
+        }
 
         if (recipient.Data != null && recipient.Data.type == Type.Base)
         {
             PlayerType owner = ResolveCardOwner(recipient.transform);
             Gundam2024RuleScript.PlayerSide ruleSide = ToRuleSide(owner);
-            NotifyThisBaseReceivedBattleDamageIfNeeded(recipient, hpBefore);
+            NotifyThisBaseReceivedBattleDamageIfNeeded(recipient, hpBefore, damageSource);
             MarkPendingDefenderDeployedBaseHpForOnlineSync(recipient.CurrentHp);
             RefreshDeployedBaseHpOverlay(recipient);
             SyncBaseZoneHeaderDisplay(ruleSide);

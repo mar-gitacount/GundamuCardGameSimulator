@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,7 +18,9 @@ public partial class BattleGameMain
     private EffectData _pendingOnlineOpponentUnitPickEffect;
     private System.Action _pendingOnlineOpponentUnitPickStepResolved;
     private System.Action _pendingOnlineOpponentUnitPickSkipAll;
+    private bool _pendingOnlineOpponentUnitPickContinueOnAttack;
     private bool _onlineOpponentUnitPickUiOpen;
+    private int _activeLocalChoiceRemoteThinkRequestId;
 
     [Serializable]
     private class OnlineOpponentUnitPickPayload
@@ -46,7 +49,8 @@ public partial class BattleGameMain
         List<CardController> candidates,
         System.Action stepResolved,
         System.Action onSkipAll,
-        List<CardController> blockedUnits = null)
+        List<CardController> blockedUnits = null,
+        bool continueOnAttack = true)
     {
         if (!IsOnlineBattle()
             || sourceCard == null
@@ -103,6 +107,7 @@ public partial class BattleGameMain
         _pendingOnlineOpponentUnitPickEffect = effect;
         _pendingOnlineOpponentUnitPickStepResolved = stepResolved;
         _pendingOnlineOpponentUnitPickSkipAll = onSkipAll;
+        _pendingOnlineOpponentUnitPickContinueOnAttack = continueOnAttack;
 
         var payload = new OnlineOpponentUnitPickPayload
         {
@@ -301,6 +306,8 @@ public partial class BattleGameMain
                     CardController pickedRef = unit;
                     itemCc.SetUp(unit.Data, _ => FinishPick(pickedRef, skipped: false));
                 }
+
+                itemCc.ApplyFieldUnitPickPreview(unit);
             }
 
             ApplyUnitPickCardGrayedOut(cardItem, isBlocked);
@@ -371,6 +378,7 @@ public partial class BattleGameMain
         EffectData effect = _pendingOnlineOpponentUnitPickEffect;
         System.Action stepResolved = _pendingOnlineOpponentUnitPickStepResolved;
         System.Action skipAll = _pendingOnlineOpponentUnitPickSkipAll;
+        bool continueOnAttack = _pendingOnlineOpponentUnitPickContinueOnAttack;
 
         ClearPendingOnlineOpponentUnitPickState(closeThink: true);
 
@@ -406,7 +414,14 @@ public partial class BattleGameMain
                 attackerOwner,
                 effect,
                 new List<CardController> { chosen }));
-        ContinueOnAttackAfterAppliedEffect(attacker, effect, stepResolved);
+        if (continueOnAttack)
+        {
+            ContinueOnAttackAfterAppliedEffect(attacker, effect, stepResolved);
+        }
+        else
+        {
+            StartCoroutine(CoWaitUntilDestroyAndChoiceUiSettled(stepResolved));
+        }
     }
 
     private void ClearPendingOnlineOpponentUnitPickState(bool closeThink)
@@ -417,6 +432,7 @@ public partial class BattleGameMain
         _pendingOnlineOpponentUnitPickEffect = null;
         _pendingOnlineOpponentUnitPickStepResolved = null;
         _pendingOnlineOpponentUnitPickSkipAll = null;
+        _pendingOnlineOpponentUnitPickContinueOnAttack = false;
         if (closeThink && !HasPendingRemoteOnDestroyedResolution)
         {
             CloseOnlineEffectThinkOverlay();
@@ -427,5 +443,134 @@ public partial class BattleGameMain
     {
         ClearPendingOnlineOpponentUnitPickState(closeThink: true);
         _onlineOpponentUnitPickUiOpen = false;
+        EndOnlineEffectThinkWaitForLocalChoice(_activeLocalChoiceRemoteThinkRequestId);
+    }
+
+    /// <summary>
+    /// 自分が対象を選んでいるあいだ、相手に effectthink を出す。
+    /// </summary>
+    private int BeginOnlineEffectThinkWaitForLocalChoice()
+    {
+        if (!IsOnlineBattle() || _applyingRemoteBattleAction)
+        {
+            return 0;
+        }
+
+        EndOnlineEffectThinkWaitForLocalChoice(_activeLocalChoiceRemoteThinkRequestId);
+        int requestId = AllocateOnlineOnDestroyedRequestId();
+        _activeLocalChoiceRemoteThinkRequestId = requestId;
+        SendOnlineBattleMessage(EosOnlineBattleMessage.CreateEffectThinkWait(
+            OnlineOnDestroyedCompletePayload.ToJson(requestId, -1)));
+        Debug.Log($"[EffectThink][Online] local choice wait sent request:{requestId}");
+        return requestId;
+    }
+
+    private void EndOnlineEffectThinkWaitForLocalChoice(int requestId)
+    {
+        if (requestId <= 0 || !IsOnlineBattle())
+        {
+            return;
+        }
+
+        if (_activeLocalChoiceRemoteThinkRequestId == requestId)
+        {
+            _activeLocalChoiceRemoteThinkRequestId = 0;
+        }
+
+        SendOnlineBattleMessage(EosOnlineBattleMessage.CreateOnDestroyedComplete(
+            OnlineOnDestroyedCompletePayload.ToJson(requestId, -1)));
+        Debug.Log($"[EffectThink][Online] local choice wait complete request:{requestId}");
+    }
+
+    /// <summary>
+    /// 相手が自分のユニットを選ぶ（Betrayal 等）。成功時は選択完了後に onApplied。
+    /// </summary>
+    private bool TryResolveOpponentChoosesUnitSelection(
+        CardController sourceCard,
+        PlayerType effectOwner,
+        EffectData effect,
+        List<CardController> candidates,
+        System.Action onApplied,
+        System.Action onSkipped)
+    {
+        if (effect == null || !effect.opponentChoosesTarget)
+        {
+            return false;
+        }
+
+        PlayerType chooser = ResolveOnAttackEffectChooser(effectOwner, effect);
+        if (candidates == null || candidates.Count == 0)
+        {
+            onSkipped?.Invoke();
+            return true;
+        }
+
+        if (IsOnlineBattle()
+            && !_applyingRemoteBattleAction
+            && chooser == PlayerType.Enemy
+            && TryBeginOnlineOpponentUnitPick(
+                sourceCard,
+                attacker: null,
+                effectOwner,
+                effect,
+                candidates,
+                onApplied,
+                onSkipped,
+                blockedUnits: null,
+                continueOnAttack: false))
+        {
+            return true;
+        }
+
+        if (RequiresInteractiveManualUnitSelectionUi(chooser))
+        {
+            OpenManualUnitTargetSelectionUI(
+                sourceCard,
+                effectOwner,
+                effect,
+                candidates,
+                null,
+                picked =>
+                {
+                    if (picked == null)
+                    {
+                        onSkipped?.Invoke();
+                        return;
+                    }
+
+                    ApplyEffectToSpecificTargets(
+                        sourceCard,
+                        effectOwner,
+                        effect,
+                        new List<CardController> { picked });
+                    StartCoroutine(CoWaitUntilDestroyAndChoiceUiSettled(onApplied));
+                });
+            return true;
+        }
+
+        EnemyAiEffectPickContext pickCtx = BuildEnemyAiEffectPickContext(chooser, sourceCard, null, null);
+        CardController aiPicked = PickEnemyAiEffectTarget(effect, pickCtx, candidates);
+        if (aiPicked == null)
+        {
+            onSkipped?.Invoke();
+            return true;
+        }
+
+        ApplyEffectToSpecificTargets(
+            sourceCard,
+            effectOwner,
+            effect,
+            new List<CardController> { aiPicked });
+        StartCoroutine(CoWaitUntilDestroyAndChoiceUiSettled(onApplied));
+        return true;
+    }
+
+    /// <summary>破壊・Look 等の割り込み UI が終わるまで待ってから続行（攻撃フローは中断しない）。</summary>
+    private IEnumerator CoWaitUntilDestroyAndChoiceUiSettled(System.Action onResolved)
+    {
+        yield return FlushPendingApReducedByOpponentWatchCoroutine();
+        yield return FlushPendingEffectDamageTakenFromOpponentWatchCoroutine();
+        yield return WaitUntilBlockingChoiceOrTrashUiCleared();
+        onResolved?.Invoke();
     }
 }

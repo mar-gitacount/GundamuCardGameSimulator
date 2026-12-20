@@ -21,6 +21,7 @@ public partial class BattleGameMain
         public PlayerType OwnerType;
         public int TimedBlockIndex;
         public bool DestroyAfterPick;
+        public CardController AttackingUnit;
     }
 
     private struct PendingBlockerActivatedWatch
@@ -87,6 +88,10 @@ public partial class BattleGameMain
             _enemyPaidUnitEffectCostThisTurn += cost;
         }
 
+        RecordGd04069UnitEffectPayment(side, source, cost);
+        NotifyGd04100UnitEffectCostPaid(side, cost);
+        NotifyGd04129UnitEffectCostPaid(side, cost);
+
         Debug.Log(
             $"[PaidUnitEffectCost] +{cost} → {GetPaidUnitEffectCostThisTurn(side)} "
             + $"side:{side} source:{source.Data.cardName}(id:{source.Data.id})");
@@ -96,7 +101,10 @@ public partial class BattleGameMain
     /// 配備ベースが戦闘ダメージで HP 減少した直後に呼ぶ。
     /// UI は出さず、打撃後コルーチンの <see cref="CoResolveArgamaAfterBaseDamageStep"/> で出す。
     /// </summary>
-    private void NotifyThisBaseReceivedBattleDamageIfNeeded(CardController baseCard, int hpBefore)
+    private void NotifyThisBaseReceivedBattleDamageIfNeeded(
+        CardController baseCard,
+        int hpBefore,
+        CardController attackingUnit = null)
     {
         if (baseCard == null || baseCard.Data == null || baseCard.Data.type != Type.Base)
         {
@@ -126,11 +134,27 @@ public partial class BattleGameMain
         {
             BaseCard = baseCard,
             OwnerType = ownerType,
-            TimedBlockIndex = blockIndex
+            TimedBlockIndex = blockIndex,
+            AttackingUnit = attackingUnit ?? ResolveCurrentShieldOrPlayerAttackAttacker()
         };
         Debug.Log(
             $"[Argama] queued after damage-step {baseCard.Data.cardName}(id:{baseCard.Data.id}) "
             + $"hp:{hpBefore}→{baseCard.CurrentHp} owner:{ownerType} block:{blockIndex}");
+    }
+
+    private CardController ResolveCurrentShieldOrPlayerAttackAttacker()
+    {
+        if (attackFlowAttackerUnit != null)
+        {
+            return attackFlowAttackerUnit;
+        }
+
+        if (pendingUnitAttackAttacker != null)
+        {
+            return pendingUnitAttackAttacker;
+        }
+
+        return _pendingOnAttackPreCombatResolvedAttacker;
     }
 
     /// <summary>配備ベースは BaseSlot にいるため、手番フォールバックの ResolveCardOwner だけでは所有者を誤る。</summary>
@@ -272,6 +296,11 @@ public partial class BattleGameMain
             && HasUsedPaidActivationThisTurn(ownerType, baseCard, pending.TimedBlockIndex))
         {
             Debug.Log("[Argama] skip — already used this turn");
+            yield break;
+        }
+
+        if (TryApplyBaseBattleDamageRetaliateToAttacker(pending, timed))
+        {
             yield break;
         }
 
@@ -545,6 +574,94 @@ public partial class BattleGameMain
         }
 
         Debug.Log(sb.ToString());
+    }
+
+    /// <summary>
+    /// イズマ・コロニー等：このベースへバトルダメージを与えたユニットへ、条件付きで効果ダメージを返す。
+    /// 選択 UI は出さない。
+    /// </summary>
+    private bool TryApplyBaseBattleDamageRetaliateToAttacker(
+        ArgamaAfterDamageStep pending,
+        TimedEffectData timed)
+    {
+        EffectData effect = ResolveBattlingAttackerRetaliateDamageEffect(timed);
+        if (effect == null)
+        {
+            return false;
+        }
+
+        CardController attacker = pending.AttackingUnit ?? ResolveCurrentShieldOrPlayerAttackAttacker();
+        if (attacker == null
+            || attacker.Data == null
+            || !attacker.Data.IsUnitLike()
+            || attacker.CurrentHp <= 0)
+        {
+            Debug.Log("[BaseBattleDmg] retaliate skip — no attacking unit");
+            return true;
+        }
+
+        if (!AttackerMatchesBaseBattleDamageRetaliateFilter(attacker, effect))
+        {
+            Debug.Log(
+                $"[BaseBattleDmg] retaliate skip — attacker {attacker.Data.cardName} "
+                + $"AP:{attacker.CurrentPower} failed filter");
+            return true;
+        }
+
+        ApplyEffectToSpecificTargets(
+            pending.BaseCard,
+            pending.OwnerType,
+            effect,
+            new List<CardController> { attacker });
+        Debug.Log(
+            $"[BaseBattleDmg] retaliate {effect.value} to {attacker.Data.cardName} "
+            + $"(AP:{attacker.CurrentPower}) from {pending.BaseCard?.Data?.cardName}");
+        return true;
+    }
+
+    private static bool AttackerMatchesBaseBattleDamageRetaliateFilter(
+        CardController attacker,
+        EffectData effect)
+    {
+        if (attacker == null || attacker.Data == null || !attacker.Data.IsUnitLike() || attacker.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        if (effect == null || !effect.HasTargetUnitStatFilter())
+        {
+            return true;
+        }
+
+        int statValue = EffectDataExtensions.GetTargetUnitFilterStatValue(
+            attacker,
+            effect.GetTargetUnitFilterStat());
+        return EffectCompareHelper.Compare(
+            statValue,
+            effect.targetUnitStatCompareValue,
+            effect.targetUnitStatCompareOp);
+    }
+
+    private static EffectData ResolveBattlingAttackerRetaliateDamageEffect(TimedEffectData timed)
+    {
+        IReadOnlyList<EffectData> resolved = timed != null ? timed.GetResolvedEffects() : null;
+        if (resolved == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect != null
+                && effect.type == EffectType.Damage
+                && effect.requireTargetBattlingEnemyUnit)
+            {
+                return effect;
+            }
+        }
+
+        return null;
     }
 
     private static EffectData ResolveArgamaDamagePickEffect(TimedEffectData timed)
@@ -914,6 +1031,8 @@ public partial class BattleGameMain
         {
             return;
         }
+
+        RefreshConditionalBlockerAbilities();
 
         NotifyUnitActivatedByEffectIfNeeded(blocker);
 

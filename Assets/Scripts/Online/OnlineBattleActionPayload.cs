@@ -47,6 +47,8 @@ public class OnlineBattleActionPayload
     public int resourceAfter;
     public int exResourceAfter;
     public int levelAfter;
+    /// <summary>ResourceState: レストの EX。0 はなし。</summary>
+    public int restedExAfter;
     /// <summary>HandDeckState: 手札枚数。</summary>
     public int handCount = -1;
     /// <summary>HandDeckState / ZoneSync: 山札残数。</summary>
@@ -88,6 +90,11 @@ public class OnlineBattleActionPayload
     public int actionStepSessionId;
     /// <summary>DeployUnit 同期：送信側視点の配備先バトルゾーン（0=Player, 1=Enemy）。未指定時は Player。</summary>
     public int deployTargetZoneOwnerSide;
+    /// <summary>
+    /// MountPilot: 付け替え元ユニットの instanceId（送信側視点）。
+    /// 0 は手札などからの新規搭乗。1 以上なら受信側は新しいパイロットを作らず、このユニットから移す。
+    /// </summary>
+    public int previousHostInstanceId;
     /// <summary>
     /// DeployUnit 専用の拡張（null なら JsonUtility が省略 → EOS ~1170B 超過を防ぐ）。
     /// </summary>
@@ -391,7 +398,8 @@ public class OnlineBattleActionPayload
         int resourceAfter = 0,
         int exResourceAfter = 0,
         int levelAfter = 0,
-        int requestId = 0)
+        int requestId = 0,
+        int previousHostInstanceId = 0)
     {
         // OnlineBattleActionPayload 全文は EOS ~1170B を超えやすいため lean DTO のみ送る
         return JsonUtility.ToJson(new OnlineMountPilotDto
@@ -403,7 +411,8 @@ public class OnlineBattleActionPayload
             resourceAfter = resourceAfter,
             exResourceAfter = exResourceAfter,
             levelAfter = levelAfter,
-            requestId = requestId
+            requestId = requestId,
+            previousHostInstanceId = previousHostInstanceId
         });
     }
 
@@ -540,7 +549,8 @@ public class OnlineBattleActionPayload
         int actingZoneSide,
         int resourceAfter,
         int exResourceAfter,
-        int levelAfter)
+        int levelAfter,
+        int restedExAfter = 0)
     {
         return JsonUtility.ToJson(new OnlineResourceStateDto
         {
@@ -548,7 +558,8 @@ public class OnlineBattleActionPayload
             actingZoneSide = actingZoneSide,
             resourceAfter = resourceAfter,
             exResourceAfter = exResourceAfter,
-            levelAfter = levelAfter
+            levelAfter = levelAfter,
+            restedExAfter = restedExAfter
         });
     }
 
@@ -706,6 +717,8 @@ public class OnlineMountPilotDto
     public int levelAfter;
     /// <summary>相手確認 OK 待ち用。0 は待たない。</summary>
     public int requestId;
+    /// <summary>付け替え元ユニット。0 は新規搭乗。</summary>
+    public int previousHostInstanceId;
 }
 
 /// <summary>UnitAttack 送信用 lean DTO（EOS ~1170B 対策）。</summary>
@@ -832,6 +845,7 @@ public class OnlineResourceStateDto
     public int resourceAfter;
     public int exResourceAfter;
     public int levelAfter;
+    public int restedExAfter;
 }
 
 /// <summary>HandDeckState 送信用 lean DTO。</summary>

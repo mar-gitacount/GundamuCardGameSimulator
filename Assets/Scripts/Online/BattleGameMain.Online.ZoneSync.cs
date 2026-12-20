@@ -200,6 +200,36 @@ public partial class BattleGameMain
         Debug.Log($"[OnlineBattle] Zone sync sent TrashToExile owner={zoneOwner} cardId={cardId}");
     }
 
+    private void NotifyLocalZoneTrashToDeck(
+        PlayerType zoneOwner,
+        IReadOnlyList<int> cardIds,
+        int deckRemain,
+        bool toDeckBottom)
+    {
+        if (!ShouldEmitZoneSync() || cardIds == null || cardIds.Count == 0)
+        {
+            return;
+        }
+
+        int[] ids = new int[cardIds.Count];
+        for (int i = 0; i < cardIds.Count; i++)
+        {
+            ids[i] = cardIds[i];
+        }
+
+        string mutation = toDeckBottom
+            ? OnlineBattleZoneSyncPayload.TrashToDeckBottom
+            : OnlineBattleZoneSyncPayload.TrashToDeckShuffle;
+        string json = OnlineBattleZoneSyncPayload.ToJson(
+            mutation,
+            (int)zoneOwner,
+            ids,
+            deckRemain);
+        SendOnlineZoneSync(json);
+        Debug.Log(
+            $"[OnlineBattle] Zone sync sent {mutation} owner={zoneOwner} count={ids.Length} deck={deckRemain}");
+    }
+
     private void NotifyLocalZoneRemoveTrash(PlayerType zoneOwner, int cardId)
     {
         if (!ShouldEmitZoneSync() || cardId < 0)
@@ -249,6 +279,12 @@ public partial class BattleGameMain
                     break;
                 case OnlineBattleZoneSyncPayload.TrashToExile:
                     ApplyRemoteTrashToExile(rule, sync.cardIds);
+                    break;
+                case OnlineBattleZoneSyncPayload.TrashToDeckBottom:
+                    ApplyRemoteTrashToDeck(rule, mirroredOwner, sync.cardIds, sync.deckRemainCount, toDeckBottom: true);
+                    break;
+                case OnlineBattleZoneSyncPayload.TrashToDeckShuffle:
+                    ApplyRemoteTrashToDeck(rule, mirroredOwner, sync.cardIds, sync.deckRemainCount, toDeckBottom: false);
                     break;
                 case OnlineBattleZoneSyncPayload.AddTrash:
                     ApplyRemoteAddTrash(rule, sync.cardIds);
@@ -366,6 +402,56 @@ public partial class BattleGameMain
         }
 
         return rule.TryTakeCardById(expectedId, out _);
+    }
+
+    private void ApplyRemoteTrashToDeck(
+        CardGameRule rule,
+        PlayerType zoneOwner,
+        int[] cardIds,
+        int deckRemain,
+        bool toDeckBottom)
+    {
+        if (rule == null || cardIds == null || cardIds.Length == 0)
+        {
+            return;
+        }
+
+        List<int> movedIds = new List<int>();
+        for (int i = 0; i < cardIds.Length; i++)
+        {
+            int cardId = cardIds[i];
+            if (cardId < 0)
+            {
+                continue;
+            }
+
+            if (!rule.TryRemoveCardFromTrash(cardId, out int removedId))
+            {
+                Debug.LogWarning($"[OnlineBattle] TrashToDeck: card not in trash id={cardId}");
+                removedId = cardId;
+            }
+
+            if (removedId >= 0)
+            {
+                movedIds.Add(removedId);
+            }
+        }
+
+        if (movedIds.Count > 0)
+        {
+            if (toDeckBottom)
+            {
+                rule.AppendCardsToBottom(movedIds);
+            }
+            else
+            {
+                rule.ReturnCardIdsToDeckAndShuffle(movedIds);
+            }
+        }
+
+        FinalizeRemoteDeckRemain(rule, zoneOwner, deckRemain);
+        Debug.Log(
+            $"[OnlineBattle] Remote TrashToDeck applied. bottom:{toDeckBottom} count:{movedIds.Count} deck:{deckRemain}");
     }
 
     private void ApplyRemoteTrashToExile(CardGameRule rule, int[] cardIds)

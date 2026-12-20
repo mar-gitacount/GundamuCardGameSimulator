@@ -58,6 +58,8 @@ public partial class BattleGameMain
         }
 
         RefreshAllFieldOwnerTurnPassives();
+        // 手札のコスト減（GD04-075 等）はトラッシュの中身が変わるたびに張り直す。
+        RefreshAllHandsConditionalOnHandAuto();
     }
 
     private static bool IsOwnerTurnFieldPassiveTimedBlock(TimedEffectData timed)
@@ -521,7 +523,9 @@ public partial class BattleGameMain
 
             PlayerType unitOwner = ResolveBattleZoneUnitOwner(unit);
             EffectActivationContext context = BuildActivationContext(unitOwner, unit);
-            bool enabled = unit.IsBlockerEligible(context) || unit.HasCopiedBlockerUntilEndOfTurn;
+            bool enabled = unit.IsBlockerEligible(context)
+                || unit.HasCopiedBlockerUntilEndOfTurn
+                || AllyRestedUnitGrantsBlockerTo(unit, unitOwner);
             bool changed = unit.HasBlockerAbility != enabled;
             unit.SetRuntimeBlockerAbility(enabled);
             if (changed)
@@ -620,6 +624,143 @@ public partial class BattleGameMain
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// レスト中のユニットが味方トークンへ《ブロッカー》を付与しているか（GD04-013 コア・ファイター等）。
+    /// 配備時ワンショットではなく、ソースがレストの間だけ有効。
+    /// </summary>
+    private bool AllyRestedUnitGrantsBlockerTo(CardController unit, PlayerType unitOwner)
+    {
+        if (unit == null || unit.Data == null || !unit.Data.IsUnitToken() || unit.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        List<CardController> zone = unitOwner == PlayerType.Player
+            ? playerBattleZoneCards
+            : enemyBattleZoneCards;
+        if (zone == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            CardController source = zone[i];
+            if (source == null
+                || source == unit
+                || source.Data == null
+                || !source.Data.IsUnitLike()
+                || source.CurrentHp <= 0
+                || !source.IsRestState
+                || ResolveBattleZoneUnitOwner(source) != unitOwner
+                || source.Data.timedEffects == null)
+            {
+                continue;
+            }
+
+            EffectActivationContext sourceContext = BuildActivationContext(unitOwner, source);
+            for (int t = 0; t < source.Data.timedEffects.Count; t++)
+            {
+                TimedEffectData timed = source.Data.timedEffects[t];
+                if (!IsRestedSourceBlockerAura(timed))
+                {
+                    continue;
+                }
+
+                if (!EffectActivationEvaluator.AreTimedConditionsMet(timed, sourceContext))
+                {
+                    continue;
+                }
+
+                IReadOnlyList<EffectData> effects = timed.GetResolvedEffects();
+                for (int e = 0; e < effects.Count; e++)
+                {
+                    if (RestedBlockerAuraMatchesUnit(effects[e], unit))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>「このユニットがレストの間、対象は《ブロッカー》を得る」常時オーラか。</summary>
+    private static bool IsRestedSourceBlockerAura(TimedEffectData timed)
+    {
+        if (timed == null || !timed.HasActivationConditions() || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        bool restGate = false;
+        for (int i = 0; i < timed.activationConditions.Count; i++)
+        {
+            EffectActivationCondition condition = timed.activationConditions[i];
+            if (condition != null && condition.checkKind == EffectActivationCheckKind.SourceUnitIsRest)
+            {
+                restGate = true;
+                break;
+            }
+        }
+
+        if (!restGate)
+        {
+            return false;
+        }
+
+        IReadOnlyList<EffectData> effects = timed.GetResolvedEffects();
+        for (int i = 0; i < effects.Count; i++)
+        {
+            EffectData effect = effects[i];
+            if (effect != null
+                && effect.type == EffectType.GrantBlockerUntilEndOfTurn
+                && effect.duration == EffectDuration.Permanent)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool RestedBlockerAuraMatchesUnit(EffectData effect, CardController unit)
+    {
+        if (effect == null
+            || unit == null
+            || effect.type != EffectType.GrantBlockerUntilEndOfTurn
+            || effect.duration != EffectDuration.Permanent)
+        {
+            return false;
+        }
+
+        if (effect.target == TargetType.TokenUnit)
+        {
+            if (unit.Data == null || !unit.Data.IsUnitToken())
+            {
+                return false;
+            }
+        }
+        else if (effect.target != TargetType.AllyAllUnits && effect.target != TargetType.AllyUnit)
+        {
+            return false;
+        }
+
+        return MatchesRequiredFeatures(unit, effect.GetTargetFeatures());
+    }
+
+    /// <summary>
+    /// REST 体数が変わるタイミングで、リンク中 Self AP（キュリオス GD04-034 等）を再計算する。
+    /// 攻撃宣言で自身がレストしたあとも戦闘 AP に乗せる。
+    /// レスト中ブロッカー付与（コア・ファイター等）もここで付け直す。
+    /// </summary>
+    private void RefreshRestDependentFieldSelfStatPassives()
+    {
+        RefreshDuringLinkSelfStatPassives();
+        RefreshConditionalBlockerAbilities();
     }
 
     /// <summary>【リンク中】Self への Buff/Debuff（リディ GD04-098 等）を盤面状態から再評価する。</summary>

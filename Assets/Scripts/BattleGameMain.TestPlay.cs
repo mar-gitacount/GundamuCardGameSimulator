@@ -97,6 +97,32 @@ public partial class BattleGameMain
 
         ConfigureEndTurnButtonForActiveSide(activeSide);
         RefreshTestPlayDeckDrawButtonStates();
+        RefreshFieldKeywordIconPlacements();
+    }
+
+    /// <summary>
+    /// 盤面の 180° 付け替え後に、キーワードアイコンの画面上位置を取り直す。
+    /// </summary>
+    private void RefreshFieldKeywordIconPlacements()
+    {
+        RefreshKeywordIconsOnList(playerBattleZoneCards);
+        RefreshKeywordIconsOnList(enemyBattleZoneCards);
+    }
+
+    private static void RefreshKeywordIconsOnList(List<CardController> cards)
+    {
+        if (cards == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < cards.Count; i++)
+        {
+            if (cards[i] != null)
+            {
+                cards[i].RefreshKeywordIconOverlay();
+            }
+        }
     }
 
     private void ConfigureEndTurnButtonForActiveSide(PlayerType activeSide)

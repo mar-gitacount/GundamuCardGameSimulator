@@ -208,6 +208,12 @@ public partial class BattleGameMain
 
         NoteEffectDrawResolved(side, drawn);
         MarkActionStepCardUsed(side, command);
+        bool commandWatchDone = false;
+        NotifyOwnerCommandMainOrActionActivated(
+            side,
+            () => commandWatchDone = true,
+            command != null ? command.Data : null);
+        yield return new WaitUntil(() => commandWatchDone);
         SendUsedCommandToTrash(command, side);
         Debug.Log($"[GD06-102] A Miracle 解決: 2枚ドロー side:{side} drawn:{drawn}");
         FinishOnActionCommandAttempt(side, onDone, resolvedSuccessfully: true);

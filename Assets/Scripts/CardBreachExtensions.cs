@@ -34,6 +34,12 @@ public static class CardBreachExtensions
             total += unit.BreachUntilEndOfBattleAmount;
         }
 
+        BattleGameMain battle = UnityEngine.Object.FindObjectOfType<BattleGameMain>();
+        if (battle != null)
+        {
+            total += battle.GetAllyTokenBreachAuraAmount(unit);
+        }
+
         return total;
     }
 

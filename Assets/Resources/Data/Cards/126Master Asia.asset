@@ -93,7 +93,8 @@ MonoBehaviour:
     observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: e0f1a2b3c4d5e6f708192a3b4c5d6e7f, type: 2}
-  pilotIds: []
+  pilotIds:
+  - {fileID: 11400000, guid: 07771f9b6e11475786cac2b8d39d149f, type: 2}
   link: []
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 0

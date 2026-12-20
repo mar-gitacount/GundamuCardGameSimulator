@@ -3,20 +3,24 @@ using UnityEngine;
 
 /// <summary>
 /// 配備ベース常時：レストの指定特徴味方ユニットがいる間、
-/// このベースはユニットトークン以外の Lv 以下の相手ユニットからダメージを受けない
-/// （ST07-015 プトレマイオス等）。
+/// このベースは低 Lv の相手ユニットからダメージを受けない。
+/// プトレマイオスはトークン以外の効果ダメージも止める。
+/// GD04-123 ア・バオア・クーはトークンを含むバトルダメージだけを止める。
 /// </summary>
 public partial class BattleGameMain
 {
     /// <summary>
-    /// この配備ベースだけが、相手の非トークン・低 Lv ユニットからのダメージを無視するか。
+    /// この配備ベースだけが、相手の低 Lv ユニットからのダメージを無視するか。
     /// シールドエリア全体無効（穏やかな音色）とは別。ヒットはここで消費し後ろへ抜けない。
+    /// プトレマイオスはトークン以外の効果ダメージも止める。
+    /// GD04-123 はフラグで、トークンを含むバトルダメージだけを止める。
     /// </summary>
     private bool ShouldIgnoreThisDeployedBaseDamageFromEnemyNonTokenUnitLevelOrLess(
         CardController defenderBase,
         CardController sourceUnit,
         Gundam2024RuleScript.PlayerSide targetSide,
-        PlayerType? sourceOwnerOverride = null)
+        PlayerType? sourceOwnerOverride = null,
+        bool isBattleDamage = false)
     {
         if (defenderBase == null
             || defenderBase.Data == null
@@ -30,12 +34,6 @@ public partial class BattleGameMain
         if (unitSource == null
             || unitSource.Data == null
             || !unitSource.Data.IsUnitLike())
-        {
-            return false;
-        }
-
-        // 「ユニットトークン以外の」相手ユニット → トークンからは受ける
-        if (unitSource.Data.IsUnitToken())
         {
             return false;
         }
@@ -65,6 +63,17 @@ public partial class BattleGameMain
                 EffectData effect = effects[ei];
                 if (effect == null
                     || effect.type != EffectType.ThisDeployedBaseImmunityFromEnemyNonTokenUnitLevelOrLess)
+                {
+                    continue;
+                }
+
+                if (effect.deployedBaseImmunityBattleDamageOnly && !isBattleDamage)
+                {
+                    continue;
+                }
+
+                // 未指定は「ユニットトークン以外」。GD04-123 はトークンも止める。
+                if (!effect.deployedBaseImmunityIncludesUnitTokens && unitSource.Data.IsUnitToken())
                 {
                     continue;
                 }

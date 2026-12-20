@@ -862,6 +862,27 @@ public partial class BattleGameMain
 
         PlayerType targetPlayer = ResolveAddExResourceTargetPlayer(ownerType, effect.target);
         Gundam2024RuleScript.PlayerSide side = ToRuleSide(targetPlayer);
+        if (effect.placeRestedExResource)
+        {
+            if (!gundamRule.TryPlaceRestedExResource(side, amount))
+            {
+                Debug.Log(
+                    $"[Effect] PlaceRestedExResource failed x{amount} target:{targetPlayer} "
+                    + $"by cardId:{sourceCard?.Data?.id}");
+                return;
+            }
+
+            AfterLocalResourceChanged(side);
+            Gundam2024RuleScript.PlayerState exAfter = targetPlayer == PlayerType.Player
+                ? gundamRule.Player
+                : gundamRule.Enemy;
+            Debug.Log(
+                $"[Effect] PlaceRestedExResource x{amount} target:{targetPlayer} "
+                + $"active:{exAfter.exResource} rested:{exAfter.restedExResource} "
+                + $"TotalLevel:{exAfter.TotalLevel} by cardId:{sourceCard?.Data?.id}");
+            return;
+        }
+
         if (!gundamRule.TryPlaceRestedResource(side, amount))
         {
             Debug.Log(
@@ -956,7 +977,7 @@ public partial class BattleGameMain
         }
 
         CardGameRule trashRule = ResolveTrashRuleForEffect(ownerType, effect);
-        PlayerType trashOwner = effect != null && effect.target == TargetType.EnemyPlayer
+        PlayerType trashOwner = EffectUsesOpponentTrash(effect)
             ? (ownerType == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player)
             : ownerType;
         if (trashRule == null || effect == null)

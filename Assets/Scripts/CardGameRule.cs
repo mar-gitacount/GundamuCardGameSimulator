@@ -23,7 +23,8 @@ public class CardGameRule
     private int resourcePoints = 0; // プレイヤーのリソースポイントを管理する変数
     private int resourceLevel = 0;
     // Exリソースポイントを管理する変数（必要に応じて使用）
-    private int ExtraResourcePoints = 0; 
+    private int ExtraResourcePoints = 0;
+    private int restedExtraResourcePoints; 
 
     private TextMeshProUGUI extraResourcePoint; // Exリソースポイントのクラス（必要に応じて使用）
     
@@ -2535,11 +2536,12 @@ public class CardGameRule
     /// <summary>
     /// 外部のルールエンジンで確定したレベル/リソースを、このクラスの表示値へ同期する。
     /// </summary>
-    public void ApplyExternalResourceState(int level, int resource, int exResource)
+    public void ApplyExternalResourceState(int level, int resource, int exResource, int restedEx = 0)
     {
         resourceLevel = Mathf.Max(0, level);
         resourcePoints = Mathf.Max(0, resource);
-        ExtraResourcePoints = Mathf.Max(0, exResource);
+        restedExtraResourcePoints = Mathf.Max(0, restedEx);
+        ExtraResourcePoints = Mathf.Max(0, exResource) + restedExtraResourcePoints;
 
         if (LvText != null)
         {
@@ -2555,7 +2557,9 @@ public class CardGameRule
 
         if (ExResourceText != null)
         {
-            ExResourceText.text = $"EX:{ExtraResourcePoints}";
+            ExResourceText.text = restedExtraResourcePoints > 0
+                ? $"EX:{Mathf.Max(0, exResource)}（レスト{restedExtraResourcePoints}）"
+                : $"EX:{ExtraResourcePoints}";
             ExResourceText.color = Color.black;
         }
 
@@ -2573,7 +2577,10 @@ public class CardGameRule
 
         if (extraResourcePoint != null)
         {
-            extraResourcePoint.text = ExtraResourcePoints.ToString();
+            int activeEx = Mathf.Max(0, ExtraResourcePoints - restedExtraResourcePoints);
+            extraResourcePoint.text = restedExtraResourcePoints > 0
+                ? $"{activeEx}（レスト{restedExtraResourcePoints}）"
+                : ExtraResourcePoints.ToString();
             extraResourcePoint.color = Color.black;
         }
 
@@ -2690,6 +2697,8 @@ public class CardGameRule
         // ルール値: available = resourcePoints / 全体(通常) = TotalLevel - EX
         int totalLevel = Mathf.Max(0, resourceLevel);
         int exCount = Mathf.Clamp(ExtraResourcePoints, 0, totalLevel);
+        int restedEx = Mathf.Clamp(restedExtraResourcePoints, 0, exCount);
+        int activeEx = Mathf.Max(0, exCount - restedEx);
         int normalCount = Mathf.Max(0, totalLevel - exCount);
         // 利用可能数。使った分 = normalCount - activeNormal を横向きにする
         int activeNormal = Mathf.Clamp(resourcePoints, 0, normalCount);
@@ -2704,7 +2713,7 @@ public class CardGameRule
         if (exZoneHeaderText != null)
         {
             exZoneHeaderText.SetLocalizedText(
-                $"{GameLocale.TKey("zone.ex")} ({exCount})");
+                $"{GameLocale.TKey("zone.ex")} ({activeEx}/{exCount})");
         }
 
         EnsureTokenObjectCount(
@@ -2742,7 +2751,8 @@ public class CardGameRule
 
         for (int i = 0; i < exTokenObjects.Count; i++)
         {
-            SetResourceTokenRested(exTokenObjects[i], false);
+            bool rested = _resourceBoardIsFlipped ? i < restedEx : i >= activeEx;
+            SetResourceTokenRested(exTokenObjects[i], rested);
         }
 
         if (testPlayResourceCountText != null)

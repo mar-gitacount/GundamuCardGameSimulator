@@ -1396,7 +1396,12 @@ public partial class BattleGameMain
         if (onActionCost > 0)
         {
             AfterLocalResourceConsumed(ruleSide, exToUse, command.Data);
+            NoteCommandPlayedWithExResource(command, exToUse);
             RecordPaidUnitEffectCostIfApplicable(side, command, onActionCost);
+        }
+        else
+        {
+            NoteCommandPlayedWithExResource(command, 0);
         }
 
         MarkOnActionOncePerTurnUsedIfNeeded(side, command);

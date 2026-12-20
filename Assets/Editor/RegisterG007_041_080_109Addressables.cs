@@ -25,7 +25,15 @@ public static class RegisterG007_041_080_109Addressables
         "Data/Images/G007-087_Hurricane Gundam",
         "Data/Images/G007-086_Shining Gundam",
         "Data/Images/G007-103_Cima Garahau",
-        "Data/Images/G007-099_Allenby Beardsley"
+        "Data/Images/G007-099_Allenby Beardsley",
+        "Data/Images/G007-001_Gundam Ez8",
+        "Data/Images/G007-007_Ahead Quantum Brainwave Type (Smultron)",
+        "Data/Images/G007-093_Louise Halevy",
+        "Data/Images/G007-094_Shiro Amada",
+        "Data/Images/G007-066_Ghirarga Custom",
+        "Data/Images/G007-118_Mutual Trust",
+        "Data/Images/G007-121_Marie's Memories",
+        "Data/Images/G007-129_Space Fortress La Gramis"
     };
 
     [MenuItem("Tools/Cards/Register G007-041 080 109 Images to Addressables")]

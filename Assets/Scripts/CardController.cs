@@ -19,6 +19,9 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         public bool requireAttackerLevelAtMostRecipient;
     }
 
+    /// <summary>次に受けるバトルダメージの軽減（このターン、1回で消費）。</summary>
+    private int _nextBattleDamageReduction;
+
     /// <summary>パイロット搭乗時の AllyAllUnits 永続バフを、後から配備された味方ユニットにも適用するためのオーラ定義。</summary>
     public struct PilotMountAllyFieldAuraEntry
     {
@@ -199,6 +202,24 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
     /// <summary>効果ダメージ無効化が有効か。</summary>
     public bool HasEffectDamageImmunity => CurrentEffectDamageImmunityCount > 0;
+
+    /// <summary>GD04-119：このターン中、相手ユニットからの効果ダメージを受けない。</summary>
+    private bool _ignoreEnemyUnitEffectDamageUntilEndOfTurn;
+
+    /// <summary>このターン中、相手ユニットからの効果ダメージを無効にするか。</summary>
+    public bool IgnoresEnemyUnitEffectDamageUntilEndOfTurn => _ignoreEnemyUnitEffectDamageUntilEndOfTurn;
+
+    /// <summary>このターン中、相手ユニットからの効果ダメージ無効を付与する。</summary>
+    public void GrantIgnoreEnemyUnitEffectDamageUntilEndOfTurn()
+    {
+        _ignoreEnemyUnitEffectDamageUntilEndOfTurn = true;
+    }
+
+    /// <summary>ターン終了時に、相手ユニットからの効果ダメージ無効を解除する。</summary>
+    public void ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurn()
+    {
+        _ignoreEnemyUnitEffectDamageUntilEndOfTurn = false;
+    }
     private Image unitFaceTopLayer;
 
     /// <summary>ランタイムの攻撃フラグ（カードデータのアセットは変更しない）。</summary>
@@ -295,6 +316,52 @@ public class CardController : MonoBehaviour,IPointerClickHandler
     }
 
     private int _lastKeywordIconState = int.MinValue;
+    /// <summary>選択 UI の複製カードでも、場の配備ターン攻撃不可を出す。</summary>
+    private bool _pickPreviewFieldStatus;
+    /// <summary>選択 UI では REST 回転しないが、アイコン判定だけ場の REST を写す。</summary>
+    private bool _previewRestForIcon;
+
+    /// <summary>
+    /// 配備ターンでアタックできない（ACTIVE かつ AttackFlg=OFF）。
+    /// リンク／ターン開始／配備時攻撃で AttackFlg=ON なら出さない。REST 中も出さない。
+    /// </summary>
+    public bool ShouldShowCannotAttackThisTurnIcon()
+    {
+        if (Data == null || !Data.IsUnitLike())
+        {
+            return false;
+        }
+
+        if (IsOnlineOpponentHandPlaceholder || IsShieldFaceHidden)
+        {
+            return false;
+        }
+
+        if (IsRestState || _previewRestForIcon || AttackFlgState == AttackFlg.True)
+        {
+            return false;
+        }
+
+        bool overlayOn = _battleStatOverlayRoot != null && _battleStatOverlayRoot.activeSelf;
+        return overlayOn || BattleInstanceId > 0 || _pickPreviewFieldStatus;
+    }
+
+    /// <summary>ユニット選択一覧用。場の AttackFlg を複製カードへ写す。</summary>
+    public void ApplyFieldUnitPickPreview(CardController liveUnit)
+    {
+        if (liveUnit == null)
+        {
+            return;
+        }
+
+        _attackFlg = liveUnit.AttackFlgState;
+        _previewRestForIcon = liveUnit.IsRestState;
+        _pickPreviewFieldStatus = true;
+        _copiedBlockerUntilEndOfTurn = liveUnit.HasCopiedBlockerUntilEndOfTurn;
+        _runtimeBlockerAbilityEnabled = liveUnit.HasBlockerAbility || liveUnit.HasCopiedBlockerUntilEndOfTurn;
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
+    }
 
     public void RefreshKeywordIconOverlay()
     {
@@ -325,6 +392,11 @@ public class CardController : MonoBehaviour,IPointerClickHandler
             {
                 state |= 8;
                 state |= (breachAmount & 0xFF) << 8;
+            }
+
+            if (ShouldShowCannotAttackThisTurnIcon())
+            {
+                state |= 16;
             }
         }
 
@@ -422,8 +494,12 @@ public class CardController : MonoBehaviour,IPointerClickHandler
     public bool HasNotDirectAttackUntilEndOfTurnGrant => _notDirectAttackUntilEndOfTurnDepth > 0;
 
     private int _firstStrikeUntilEndOfTurnDepth;
+    private int _firstStrikeUntilEndOfBattleDepth;
 
-    public bool HasFirstStrikeUntilEndOfTurnGrant => _firstStrikeUntilEndOfTurnDepth > 0;
+    public bool HasFirstStrikeUntilEndOfTurnGrant =>
+        _firstStrikeUntilEndOfTurnDepth > 0 || _firstStrikeUntilEndOfBattleDepth > 0;
+
+    public bool HasFirstStrikeUntilEndOfBattleGrant => _firstStrikeUntilEndOfBattleDepth > 0;
 
     /// <summary>制圧（UntilEndOfTurn）の破壊枚数。0 は未付与。</summary>
     private int _suppressUntilEndOfTurnBreakCount;
@@ -648,6 +724,16 @@ public class CardController : MonoBehaviour,IPointerClickHandler
     public void ClearFirstStrikeUntilEndOfTurnGrants()
     {
         _firstStrikeUntilEndOfTurnDepth = 0;
+    }
+
+    public void AddFirstStrikeUntilEndOfBattleGrant()
+    {
+        _firstStrikeUntilEndOfBattleDepth++;
+    }
+
+    public void ClearFirstStrikeUntilEndOfBattleGrants()
+    {
+        _firstStrikeUntilEndOfBattleDepth = 0;
     }
 
     /// <summary>《高機動》のターン終了まで付与回数。0 は未付与。</summary>
@@ -931,6 +1017,21 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         _cannotBeChosenAsAttackUntilEndOfTurnDepth = 0;
     }
 
+    /// <summary>このターン、相手ユニットはアタックするとき可能ならこのユニットを選ばなければならない。</summary>
+    private bool _forcedAttackTargetUntilEndOfTurn;
+
+    public bool HasForcedAttackTargetUntilEndOfTurn => _forcedAttackTargetUntilEndOfTurn;
+
+    public void SetForcedAttackTargetUntilEndOfTurn()
+    {
+        _forcedAttackTargetUntilEndOfTurn = true;
+    }
+
+    public void ClearForcedAttackTargetUntilEndOfTurn()
+    {
+        _forcedAttackTargetUntilEndOfTurn = false;
+    }
+
     /// <summary>次のオーナースタートフェイズで通常アクティブ化しない（ST08-009 等）。</summary>
     private int _skipNextStartPhaseActiveCount;
 
@@ -993,6 +1094,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
         // 手札・新規生成時は常に False（ユニット以外は攻撃フラグを使わない）
         _attackFlg = AttackFlg.False;
+        _pickPreviewFieldStatus = false;
+        _previewRestForIcon = false;
         eligibleForShieldZoneDeploy = false;
         BattleInstanceId = 0;
         _isTemporaryBurstBattleUnit = false;
@@ -1302,13 +1405,16 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         effectDamageImmunityModifiers.Clear();
         incomingDamageReductionModifiers.Clear();
         battleDamageFromEnemyUnitReductionModifiers.Clear();
+        _nextBattleDamageReduction = 0;
         _pilotMountAllyFieldAuras.Clear();
         MountedPilot = null;
         MountedUnit = null;
         _notDirectAttackUntilEndOfTurnDepth = 0;
         _cannotBeChosenAsAttackUntilEndOfTurnDepth = 0;
+        _forcedAttackTargetUntilEndOfTurn = false;
         _skipNextStartPhaseActiveCount = 0;
         _firstStrikeUntilEndOfTurnDepth = 0;
+        _firstStrikeUntilEndOfBattleDepth = 0;
         _highMobilityUntilEndOfTurnDepth = 0;
         _theBlueGiantBattleDamageImmunityThisBattle = false;
         _battleDamageImmunityUntilEndOfTurnGrants.Clear();
@@ -1338,6 +1444,17 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
     /// <summary>今回の配備がトラッシュからだったか（【配備時】条件用）。</summary>
     public bool WasDeployedFromTrash { get; private set; }
+
+    /// <summary>
+    /// いま解決中のプレイで EX リソースを1つ以上支払ったか。
+    /// GD04-108「EXリソースを使用してこのカードをプレイしたなら」。
+    /// </summary>
+    public bool WasPlayedWithExResource { get; private set; }
+
+    public void SetPlayedWithExResource(bool paidWithEx)
+    {
+        WasPlayedWithExResource = paidWithEx;
+    }
 
     /// <summary>このターン中にパイロットがセットされたか（GD03-069 等）。</summary>
     public bool HasPilotMountedThisTurn { get; private set; }
@@ -1444,6 +1561,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         string name = Data != null ? Data.cardName : "?";
         int id = Data != null ? Data.id : -1;
         Debug.Log($"[AttackFlg] {name} (id:{id}) => {_attackFlg}");
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>レスト時の Z 回転角（画面上でカードが横向きになる）。</summary>
@@ -1467,6 +1586,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
         IsRestState = isRest;
         ApplyRestRotationVisual();
+        _lastKeywordIconState = int.MinValue;
+        RefreshKeywordIconOverlay();
     }
 
     /// <summary>中心ピボットで REST/ACTIVE の回転を適用する（レイアウト後の再適用にも使う）。</summary>
@@ -1887,7 +2008,39 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         ClearModifierListByDuration(effectDamageImmunityModifiers, duration);
         ClearModifierListByDuration(incomingDamageReductionModifiers, duration);
         ClearModifierListByDuration(battleDamageFromEnemyUnitReductionModifiers, duration);
+        if (duration == EffectDuration.UntilEndOfTurn)
+        {
+            _nextBattleDamageReduction = 0;
+        }
+
         RefreshBattleStatOverlay(force: true);
+    }
+
+    /// <summary>次のバトルダメージを amount 軽減する予約を足す。</summary>
+    public void AddNextBattleDamageReduction(int amount)
+    {
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        _nextBattleDamageReduction += amount;
+    }
+
+    /// <summary>
+    /// 予約済みの次バトルダメージ軽減をこの1回に使い、減らしたあとのダメージを返す。
+    /// ダメージが0以下なら予約は残す。
+    /// </summary>
+    public int ConsumeNextBattleDamageReduction(int damage)
+    {
+        if (damage <= 0 || _nextBattleDamageReduction <= 0)
+        {
+            return damage;
+        }
+
+        int reduced = Mathf.Max(0, damage - _nextBattleDamageReduction);
+        _nextBattleDamageReduction = 0;
+        return reduced;
     }
 
     public void ClearPowerModifiersByDuration(EffectDuration duration)

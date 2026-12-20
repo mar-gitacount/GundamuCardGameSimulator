@@ -55,7 +55,7 @@ public partial class BattleGameMain
             yield return new WaitUntil(() => resolved);
         }
 
-        if (selected == null || selected.Data == null || !selected.Data.IsPilot())
+        if (selected == null || selected.Data == null || !effect.MatchesHandDiscardCandidate(selected.Data))
         {
             Debug.Log($"[MountPilotFromHand] skipped host:{hostUnit.Data.cardName}");
             onDone?.Invoke(false);

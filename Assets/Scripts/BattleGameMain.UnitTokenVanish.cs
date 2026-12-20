@@ -40,6 +40,7 @@ public partial class BattleGameMain
             ClearStatModifiersGrantedByDestroyedUnit(cardController, ownerType);
         }
 
+        ClearDestroyDeclaredDuringOwnerTurn(cardController);
         playerBattleZoneCards.Remove(cardController);
         enemyBattleZoneCards.Remove(cardController);
         playerHandCards.Remove(cardController.Data);
