@@ -288,7 +288,7 @@ public partial class BattleGameMain
             ownerActivatedSpecialMoveCommandThisTurn: HasOwnerActivatedSpecialMoveCommandThisTurn(ownerType),
             ownerHasDeployedBase: HasOwnerBaseOrExForActivation(ownerType),
             ownerTotalLevel: ownerState != null ? ownerState.TotalLevel : -1,
-            ownerExResource: ownerState != null ? ownerState.exResource : -1,
+            ownerExResource: ownerState != null ? ownerState.TotalExResource : -1,
             ownerActivatedResourceByEffectThisTurn: HasOwnerActivatedResourceByEffectThisTurn(ownerType));
     }
 
@@ -324,6 +324,12 @@ public partial class BattleGameMain
         if (entry.Timed.oncePerTurn)
         {
             MarkPaidActivationUsedThisTurn(ownerType, entry.HostUnit, entry.OncePerTurnBlockIndex);
+        }
+
+        if (TryQueuePaidCommandMountAfterTrash(ownerType, paidCard, entry.Timed))
+        {
+            RunExResourceRemovedWatchEntries(ownerType, paidCard, entries, index + 1, onComplete);
+            return;
         }
 
         BeginEffectChainObservationScope();

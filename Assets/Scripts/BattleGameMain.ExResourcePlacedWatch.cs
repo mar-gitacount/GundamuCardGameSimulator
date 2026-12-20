@@ -150,6 +150,19 @@ public partial class BattleGameMain
             }
         }
 
+        // 配備ベースはバトルゾーンにいない（GD04-124 第9戦術試験区域）。
+        CardController deployedBase = GetDeployedBaseForRuleSide(ToRuleSide(ownerType));
+        if (deployedBase != null && deployedBase.Data != null && deployedBase.Data.type == Type.Base)
+        {
+            AppendExPlacedWatchEntriesFromCard(
+                result,
+                ownerType,
+                deployedBase,
+                deployedBase,
+                deployedBase.Data.timedEffects,
+                isPilotSource: false);
+        }
+
         return result;
     }
 

@@ -4,12 +4,14 @@ using UnityEngine.UI;
 
 /// <summary>
 /// バトル中のカード右上に《ブロッカー》《リペア》《高機動》《突破》アイコンを重ねる。
+/// カード上部中央に、配備ターンでアタックできない混乱（ぴよぴよ）アイコンを重ねる。
 /// カード一覧／デッキ編集には出さない。発動中（有効なとき）だけ出す。
 /// 《突破》は拳の上に数値を載せる。
 /// </summary>
 public static class CardKeywordIconOverlay
 {
     public const string RootName = "KeywordIconOverlay";
+    public const string CannotAttackRootName = "CannotAttackIconOverlay";
 
     private const float IconSize = 36f;
     private const float IconSpacing = 2f;
@@ -18,6 +20,7 @@ public static class CardKeywordIconOverlay
     private static Sprite _wrenchSprite;
     private static Sprite _wingSprite;
     private static Sprite _fistSprite;
+    private static Sprite _confusedChickSprite;
 
     public static void Hide(GameObject cardObject)
     {
@@ -30,6 +33,12 @@ public static class CardKeywordIconOverlay
         if (existing != null)
         {
             existing.gameObject.SetActive(false);
+        }
+
+        Transform cannotAttack = cardObject.transform.Find(CannotAttackRootName);
+        if (cannotAttack != null)
+        {
+            cannotAttack.gameObject.SetActive(false);
         }
     }
 
@@ -47,6 +56,7 @@ public static class CardKeywordIconOverlay
         bool showHighMobility = !hideFace && ShouldShowHighMobility(runtime);
         int breachAmount = hideFace ? 0 : GetActiveBreachAmount(runtime);
         bool showBreach = breachAmount > 0;
+        bool showCannotAttack = !hideFace && ShouldShowCannotAttack(runtime);
 
         Transform existing = cardObject.transform.Find(RootName);
         if (!showBlocker && !showRepair && !showHighMobility && !showBreach)
@@ -56,6 +66,7 @@ public static class CardKeywordIconOverlay
                 existing.gameObject.SetActive(false);
             }
 
+            RefreshCannotAttackBadge(cardObject, showCannotAttack);
             return;
         }
 
@@ -107,19 +118,23 @@ public static class CardKeywordIconOverlay
 
         LayoutIcons(root, showRepair, showBlocker, showBreach, showHighMobility);
         root.SetAsLastSibling();
+        RefreshCannotAttackBadge(cardObject, showCannotAttack);
         runtime?.BringShieldFaceCoverToFront();
     }
 
     /// <summary>
     /// 相手フィールドは 180° 回転している。カードローカル右上は画面左下になるため、
     /// 画面上の右上（プレイヤーが見るカード上端）へアイコンを置く。
+    /// Quaternion.Euler(0,0,180) の eulerAngles.z は 0 になることがあるので、
+    /// 上方向ベクトルで判定する。
     /// </summary>
     private static bool IsUnder180RotatedField(Transform card)
     {
         Transform t = card != null ? card.parent : null;
         while (t != null)
         {
-            if (Mathf.Abs(Mathf.DeltaAngle(t.localEulerAngles.z, 180f)) < 45f)
+            Vector3 localUp = t.localRotation * Vector3.up;
+            if (localUp.y < -0.5f)
             {
                 return true;
             }
@@ -139,11 +154,14 @@ public static class CardKeywordIconOverlay
 
         if (flippedField)
         {
+            // カードローカル左下＝画面右上。ルートを 180° 戻してアイコンは正立させ、
+            // ピボットを右上にして回転後もカード内側へ伸ばす。
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.zero;
-            root.pivot = Vector2.zero;
+            root.pivot = Vector2.one;
             root.anchoredPosition = new Vector2(4f, 4f);
-            root.localRotation = Quaternion.identity;
+            root.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            root.localScale = Vector3.one;
             return;
         }
 
@@ -152,6 +170,7 @@ public static class CardKeywordIconOverlay
         root.pivot = Vector2.one;
         root.anchoredPosition = new Vector2(-4f, -4f);
         root.localRotation = Quaternion.identity;
+        root.localScale = Vector3.one;
     }
 
     private static void SetIconMaskable(Image image, bool maskable)
@@ -213,6 +232,92 @@ public static class CardKeywordIconOverlay
         }
 
         return runtime.HasHighMobilityAbility();
+    }
+
+    /// <summary>配備ターンでアタックできないとき、カード上部に混乱アイコンを出す。</summary>
+    private static bool ShouldShowCannotAttack(CardController runtime)
+    {
+        return runtime != null && runtime.ShouldShowCannotAttackThisTurnIcon();
+    }
+
+    private static void RefreshCannotAttackBadge(GameObject cardObject, bool show)
+    {
+        if (cardObject == null)
+        {
+            return;
+        }
+
+        Transform existing = cardObject.transform.Find(CannotAttackRootName);
+        if (!show)
+        {
+            if (existing != null)
+            {
+                existing.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        RectTransform root = existing != null
+            ? existing.GetComponent<RectTransform>()
+            : CreateCannotAttackRoot(cardObject.transform);
+        ApplyCannotAttackPlacement(root, IsUnder180RotatedField(cardObject.transform));
+        root.gameObject.SetActive(true);
+
+        Image icon = FindChildImage(root, "ConfusedChick");
+        if (icon == null)
+        {
+            icon = CreateIcon(root, "ConfusedChick", GetConfusedChickSprite());
+            RectTransform iconRt = icon.GetComponent<RectTransform>();
+            iconRt.anchorMin = Vector2.zero;
+            iconRt.anchorMax = Vector2.one;
+            iconRt.offsetMin = Vector2.zero;
+            iconRt.offsetMax = Vector2.zero;
+            iconRt.pivot = new Vector2(0.5f, 0.5f);
+            iconRt.anchoredPosition = Vector2.zero;
+        }
+
+        icon.gameObject.SetActive(true);
+        SetIconMaskable(icon, false);
+        root.SetAsLastSibling();
+    }
+
+    private static RectTransform CreateCannotAttackRoot(Transform parent)
+    {
+        GameObject rootGo = new GameObject(
+            CannotAttackRootName,
+            typeof(RectTransform),
+            typeof(CanvasRenderer));
+        RectTransform root = rootGo.GetComponent<RectTransform>();
+        root.SetParent(parent, false);
+        ApplyCannotAttackPlacement(root, IsUnder180RotatedField(parent));
+        root.sizeDelta = new Vector2(44f, 44f);
+        return root;
+    }
+
+    /// <summary>見た目のカード上端中央。相手場の 180° 回転も画面上の上端へ合わせる。</summary>
+    private static void ApplyCannotAttackPlacement(RectTransform root, bool flippedField)
+    {
+        if (root == null)
+        {
+            return;
+        }
+
+        if (flippedField)
+        {
+            root.anchorMin = new Vector2(0.5f, 0f);
+            root.anchorMax = new Vector2(0.5f, 0f);
+            root.pivot = new Vector2(0.5f, 0f);
+            root.anchoredPosition = new Vector2(0f, 4f);
+            root.localRotation = Quaternion.identity;
+            return;
+        }
+
+        root.anchorMin = new Vector2(0.5f, 1f);
+        root.anchorMax = new Vector2(0.5f, 1f);
+        root.pivot = new Vector2(0.5f, 1f);
+        root.anchoredPosition = new Vector2(0f, -4f);
+        root.localRotation = Quaternion.identity;
     }
 
     /// <summary>印刷・条件付き・付与を含む、今有効な《突破》量。0 なら非表示。</summary>
@@ -414,6 +519,81 @@ public static class CardKeywordIconOverlay
         }
 
         return _fistSprite;
+    }
+
+    private static Sprite GetConfusedChickSprite()
+    {
+        if (_confusedChickSprite == null)
+        {
+            _confusedChickSprite = BuildSprite(DrawConfusionIcon, "CannotAttackConfusionIcon");
+        }
+
+        return _confusedChickSprite;
+    }
+
+    /// <summary>頭の上を星が回る混乱アイコン。配備ターン攻撃不可の印。</summary>
+    private static void DrawConfusionIcon(Color32[] pixels, int size)
+    {
+        Clear(pixels);
+        float cx = (size - 1) * 0.5f;
+        float cy = (size - 1) * 0.5f;
+        Color32 ring = new Color32(255, 236, 120, 255);
+        Color32 ringEdge = new Color32(90, 55, 8, 255);
+        Color32 starFill = new Color32(255, 245, 90, 255);
+        Color32 starEdge = new Color32(80, 45, 6, 255);
+        Color32 spark = new Color32(255, 255, 230, 255);
+
+        FillRing(pixels, size, cx, cy, 24.5f, 20.6f, ring, ringEdge);
+
+        DrawStar(pixels, size, cx + 16.5f, cy + 10.5f, 11.5f, 5.1f, -8f, starFill, starEdge);
+        DrawStar(pixels, size, cx - 15.8f, cy + 7.2f, 9.2f, 4.1f, 22f, starFill, starEdge);
+        DrawStar(pixels, size, cx - 2.5f, cy - 17.8f, 8.4f, 3.7f, 48f, starFill, starEdge);
+        FillCircle(pixels, size, cx + 18.5f, cy - 14.5f, 2.1f, spark, starEdge);
+        FillCircle(pixels, size, cx - 20.5f, cy - 8.5f, 1.6f, spark, starEdge);
+    }
+
+    private static void DrawStar(
+        Color32[] pixels,
+        int size,
+        float cx,
+        float cy,
+        float outerR,
+        float innerR,
+        float rotationDegrees,
+        Color32 fill,
+        Color32 edge)
+    {
+        float rot = rotationDegrees * Mathf.Deg2Rad;
+        int minX = Mathf.Max(0, Mathf.FloorToInt(cx - outerR - 2f));
+        int maxX = Mathf.Min(size - 1, Mathf.CeilToInt(cx + outerR + 2f));
+        int minY = Mathf.Max(0, Mathf.FloorToInt(cy - outerR - 2f));
+        int maxY = Mathf.Min(size - 1, Mathf.CeilToInt(cy + outerR + 2f));
+        for (int y = minY; y <= maxY; y++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                float dx = x - cx;
+                float dy = y - cy;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                if (dist > outerR + 1.4f || dist < 0.001f)
+                {
+                    continue;
+                }
+
+                float ang = Mathf.Atan2(dy, dx) - rot;
+                // 5 尖の星。外側と内側を交互に結んだ輪郭までの距離で塗り分ける。
+                float sector = Mathf.PI / 5f;
+                float a = Mathf.Repeat(ang + Mathf.PI * 0.5f, sector * 2f);
+                float t = a <= sector ? a / sector : (2f * sector - a) / sector;
+                float radius = Mathf.Lerp(outerR, innerR, t);
+                if (dist > radius + 1.15f)
+                {
+                    continue;
+                }
+
+                pixels[y * size + x] = dist > radius - 1.35f ? edge : fill;
+            }
+        }
     }
 
     private delegate void PixelPainter(Color32[] pixels, int size);

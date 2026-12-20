@@ -579,8 +579,8 @@ public partial class BattleGameMain
         unit.SetEligibleForShieldZoneDeploy(false);
         unit.ResetRuntimeStatsFromData();
         unit.SetDeployedFromTrash(fromTrash);
-        ApplyUnitDeployFieldAttackState(unit);
         AssignBattleInstanceIdIfNeeded(unit);
+        ApplyUnitDeployFieldAttackState(unit);
         ApplyPilotMountFieldAurasToDeployedUnit(unit, recipient);
         // トークン等の効果配置直後にも、ガンダム等の自ターン盤面バフをかけ直す
         RefreshAllFieldOwnerTurnPassives();
@@ -601,6 +601,11 @@ public partial class BattleGameMain
         else
         {
             FinishDeploySettle();
+        }
+
+        if (!deployAsRested && ShouldForceNonTokenLowLevelUnitDeployRested(unit))
+        {
+            deployAsRested = true;
         }
 
         if (IsOnlineBattle() && !_applyingRemoteBattleAction)
@@ -683,6 +688,12 @@ public partial class BattleGameMain
                 if (effect == null)
                 {
                     continue;
+                }
+
+                // 「レストしてもよい」は配備時点ではアクティブのまま。Yes 後に REST する。
+                if (effect.optionalPlayerConfirm)
+                {
+                    return false;
                 }
 
                 return effect.type == EffectType.Rest && effect.target == TargetType.Self;
@@ -1041,7 +1052,8 @@ public partial class BattleGameMain
         bool deployAsRested,
         bool payCost = false,
         PlayerType payCostOwner = PlayerType.Player,
-        Action onSettled = null)
+        Action onSettled = null,
+        CardController effectSource = null)
     {
         if (trashRule == null)
         {
@@ -1063,6 +1075,11 @@ public partial class BattleGameMain
         if (payCost && !TryPayCardDataDeployCost(payCostOwner, resolved))
         {
             return false;
+        }
+
+        if (payCost)
+        {
+            NotifyGd04129PaidToDeployUnitByEffect(payCostOwner, effectSource, resolved);
         }
 
         int removedId = -1;
@@ -1136,7 +1153,8 @@ public partial class BattleGameMain
             deployAsRested,
             payCost,
             payCostOwner,
-            () => settled = true);
+            () => settled = true,
+            sourcePreview);
         if (!ok)
         {
             onDone?.Invoke(false);
@@ -1156,7 +1174,8 @@ public partial class BattleGameMain
         bool triggerOnPlayed,
         bool deployAsRested,
         bool payCost,
-        PlayerType payCostOwner)
+        PlayerType payCostOwner,
+        CardController effectSource = null)
     {
         List<TrashExileCandidate> ordered = new List<TrashExileCandidate>(candidates);
         ordered.Sort((a, b) => b.TrashIndex.CompareTo(a.TrashIndex));
@@ -1178,7 +1197,8 @@ public partial class BattleGameMain
                 triggerOnPlayed,
                 deployAsRested,
                 payCost,
-                payCostOwner))
+                payCostOwner,
+                effectSource: effectSource))
             {
                 deployed++;
             }
@@ -1642,6 +1662,7 @@ public partial class BattleGameMain
                 if (display != null)
                 {
                     display.SetUp(candidate.Data, _ => { });
+                    display.ApplyFieldUnitPickPreview(candidate);
                     go.transform.localScale = new Vector3(0.4f, 0.4f, 1f);
                 }
 
@@ -1983,6 +2004,14 @@ public partial class BattleGameMain
             return true;
         }
 
+        // 【アタック時】《高機動》はブロック判定の前に攻撃ユニットへ付与する（ST03-011 等）。
+        if (effect.type == EffectType.HighMobility
+            && (effect.duration == EffectDuration.UntilEndOfTurn
+                || effect.duration == EffectDuration.UntilEndOfBattle))
+        {
+            return true;
+        }
+
         if ((effect.type == EffectType.Damage || effect.type == EffectType.GrantBreach)
             && effect.target == TargetType.Self)
         {
@@ -2000,6 +2029,10 @@ public partial class BattleGameMain
             || effect.type == EffectType.ActivateMountedCardOnMain
             || effect.type == EffectType.ActivateMountedCardOnAction
             || effect.type == EffectType.ActivateResource
+            || effect.type == EffectType.ActivateTrashSpecialMoveThenExile
+            // 自分のセットパイロットを戻す効果だけ攻撃前チェーン。相手パイロット指定は選択 UI へ。
+            || (effect.type == EffectType.ReturnMountedPilotToHand
+                && !effect.target.IsOpponentUnitTarget())
             || ((effect.type == EffectType.Damage)
                 && (effect.target == TargetType.EnemyPlayer || effect.target == TargetType.SelfPlayer)))
         {
@@ -2496,6 +2529,58 @@ public partial class BattleGameMain
             return;
         }
 
+        if (effect.type == EffectType.ReturnMountedPilotToHand)
+        {
+            // GD04-099：相手のセットパイロットを選んで戻す。自分自身は戻さない。
+            if (effect.target.IsOpponentUnitTarget())
+            {
+                CardController attackHost = _pendingOnAttackPreCombatResolvedAttacker ?? sourceCard;
+                TryExecuteManualUnitSelectionEffect(
+                    sourceCard,
+                    ownerType,
+                    effect,
+                    attackHost,
+                    () => TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone));
+                return;
+            }
+
+            CardController unusedHost;
+            if (ResolveReturnMountedPilotCandidate(sourceCard, effect, out unusedHost) == null)
+            {
+                TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+                return;
+            }
+
+            System.Action applyReturn = () =>
+            {
+                ApplyReturnMountedPilotToHandEffect(sourceCard, ownerType, effect);
+                TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+            };
+
+            if (effect.optionalPlayerConfirm)
+            {
+                TryBeginOptionalConfirmedEffect(
+                    sourceCard,
+                    ownerType,
+                    effect,
+                    onAccepted: applyReturn,
+                    onDeclined: () =>
+                    {
+                        if (effect.abortRemainingChainOnSkip)
+                        {
+                            onDone?.Invoke();
+                            return;
+                        }
+
+                        TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+                    });
+                return;
+            }
+
+            applyReturn();
+            return;
+        }
+
         // CombatPair 経路では Activate（UsesTargetCountValue）がスキップされるため、自身対象はここで解決
         // 【リンク中・攻撃時】任意の自身ダメージ→突破付与など
         if (effect.optionalPlayerConfirm
@@ -2652,6 +2737,16 @@ public partial class BattleGameMain
             return;
         }
 
+        if (effect.type == EffectType.ActivateTrashSpecialMoveThenExile)
+        {
+            ApplyActivateTrashSpecialMoveThenExile(
+                sourceCard,
+                ownerType,
+                effect,
+                () => TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone));
+            return;
+        }
+
         if (effect.type == EffectType.ExileFromTrash)
         {
             bool abortRemainingOnSkip = effect.abortRemainingChainOnSkip;
@@ -2790,6 +2885,28 @@ public partial class BattleGameMain
 
                     TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
                 });
+            return;
+        }
+
+        if (effect.type == EffectType.HighMobility
+            && (effect.duration == EffectDuration.UntilEndOfTurn
+                || effect.duration == EffectDuration.UntilEndOfBattle))
+        {
+            CardController host = _pendingOnAttackPreCombatResolvedAttacker;
+            if (host == null || host.Data == null || !host.Data.IsUnitLike())
+            {
+                host = ResolveEffectSourceBattleHost(sourceCard);
+            }
+
+            if (host != null && host.Data != null && host.Data.IsUnitLike() && host.CurrentHp > 0)
+            {
+                host.AddHighMobilityUntilEndOfTurnGrant();
+                Debug.Log(
+                    $"[HighMobility] OnAttack grant {host.Data.cardName}(id:{host.Data.id}) "
+                    + $"source:{sourceCard?.Data?.cardName}");
+            }
+
+            TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
             return;
         }
 

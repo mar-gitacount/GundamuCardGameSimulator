@@ -19,6 +19,8 @@ public class OnlineBattleZoneSyncPayload
     public const string DeckToTrash = "DeckToTrash";
     public const string DeckToExile = "DeckToExile";
     public const string TrashToExile = "TrashToExile";
+    public const string TrashToDeckBottom = "TrashToDeckBottom";
+    public const string TrashToDeckShuffle = "TrashToDeckShuffle";
     public const string AddTrash = "AddTrash";
     public const string RemoveTrash = "RemoveTrash";
 

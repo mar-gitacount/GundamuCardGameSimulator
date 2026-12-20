@@ -782,6 +782,12 @@ public partial class BattleGameMain
         {
             title.SetLocalizedText("エフェクトバトルを開始しますか？", "Start Effect Battle?");
         }
+        else if (effect != null && effect.mountPaidCardFromTrash)
+        {
+            title.SetLocalizedText(
+                "トラッシュのコマンドをガンダム・ルブリスにセットしますか？",
+                "Set the Command from Trash onto a Gundam Lfrith?");
+        }
         else if (effect != null && effect.type == EffectType.MountSelfFromTrashAsPilot)
         {
             title.SetLocalizedText("トラッシュからこのパイロットを搭乗させますか？", "Set this Pilot from Trash?");
@@ -843,15 +849,36 @@ public partial class BattleGameMain
         }
         else if (effect != null && effect.type == EffectType.GrantBlockerUntilEndOfTurn)
         {
-            title.SetLocalizedText(
-                "味方ユニット1つに《ブロッカー》を与えますか？",
-                "Grant <Blocker> to 1 of your Units?");
+            if (effect.target.IsOpponentUnitTarget())
+            {
+                title.SetLocalizedText(
+                    effect.requireTargetIsNotRest
+                        ? "アクティブな相手ユニット1つに《ブロッカー》を与えますか？"
+                        : "相手ユニット1つに《ブロッカー》を与えますか？",
+                    effect.requireTargetIsNotRest
+                        ? "Grant <Blocker> to 1 active enemy Unit?"
+                        : "Grant <Blocker> to 1 enemy Unit?");
+            }
+            else
+            {
+                title.SetLocalizedText(
+                    "味方ユニット1つに《ブロッカー》を与えますか？",
+                    "Grant <Blocker> to 1 of your Units?");
+            }
         }
         else if (effect != null
             && !string.IsNullOrEmpty(effect.choicePromptJa)
             && !string.IsNullOrEmpty(effect.choicePromptEn))
         {
             title.SetLocalizedText(effect.choicePromptJa, effect.choicePromptEn);
+        }
+        else if (effect != null
+            && effect.type == EffectType.Rest
+            && effect.target == TargetType.Self)
+        {
+            title.SetLocalizedText(
+                "このユニットをレストにしますか？",
+                "Rest this Unit?");
         }
         else
         {
@@ -899,8 +926,12 @@ public partial class BattleGameMain
         else if (effect != null && effect.type == EffectType.GrantBlockerUntilEndOfTurn)
         {
             subtitle.SetLocalizedText(
-                "《ブロッカー》：レストにすることでアタック先をこのユニットにする。辞退もできます。",
-                "<Blocker>: by Resting, this Unit becomes the attack target. You may decline.");
+                effect.target.IsOpponentUnitTarget()
+                    ? "相手盤面のユニットも対象。レストにすることでアタック先をこのユニットにする。辞退もできます。"
+                    : "《ブロッカー》：レストにすることでアタック先をこのユニットにする。辞退もできます。",
+                effect.target.IsOpponentUnitTarget()
+                    ? "Includes a Unit on the opponent's board. By Resting, this Unit becomes the attack target. You may decline."
+                    : "<Blocker>: by Resting, this Unit becomes the attack target. You may decline.");
         }
         else
         {

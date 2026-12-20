@@ -33,7 +33,110 @@ public static class CardHighMobilityExtensions
         }
 
         CardController pilot = unit.MountedPilot;
-        return pilot?.Data != null && HasPermanentHighMobility(pilot.Data, unit);
+        if (pilot?.Data != null && HasPermanentHighMobility(pilot.Data, unit))
+        {
+            return true;
+        }
+
+        // 【アタック時】リンク中なら《高機動》（ST03-011 シャア等）。攻撃宣言中に付与してターン終了まで残す。
+        return TryGrantOnAttackHighMobilityWhileAttacking(unit);
+    }
+
+    private static bool TryGrantOnAttackHighMobilityWhileAttacking(CardController unit)
+    {
+        if (!CardMightHaveOnAttackHighMobility(unit?.Data)
+            && !CardMightHaveOnAttackHighMobility(unit?.MountedPilot != null ? unit.MountedPilot.Data : null))
+        {
+            return false;
+        }
+
+        BattleGameMain battle = UnityEngine.Object.FindObjectOfType<BattleGameMain>();
+        if (battle == null || !battle.IsAttackFlowAttacker(unit))
+        {
+            return false;
+        }
+
+        if (!HasResolvableOnAttackHighMobility(unit.Data, unit, battle)
+            && !HasResolvableOnAttackHighMobility(unit.MountedPilot != null ? unit.MountedPilot.Data : null, unit, battle))
+        {
+            return false;
+        }
+
+        unit.AddHighMobilityUntilEndOfTurnGrant();
+        return true;
+    }
+
+    private static bool CardMightHaveOnAttackHighMobility(CardData card)
+    {
+        if (card?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < card.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = card.timedEffects[i];
+            if (timed == null || timed.timing != EffectTiming.OnAttack || !timed.HasResolvedEffects())
+            {
+                continue;
+            }
+
+            IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+            for (int j = 0; j < resolved.Count; j++)
+            {
+                EffectData effect = resolved[j];
+                if (effect != null && effect.type == EffectType.HighMobility)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasResolvableOnAttackHighMobility(
+        CardData card,
+        CardController runtimeUnit,
+        BattleGameMain battle)
+    {
+        if (card?.timedEffects == null || runtimeUnit == null || battle == null)
+        {
+            return false;
+        }
+
+        if (!battle.TryBuildHighMobilityActivationContext(runtimeUnit, out EffectActivationContext context)
+            || context == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < card.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = card.timedEffects[i];
+            if (timed == null
+                || timed.timing != EffectTiming.OnAttack
+                || !timed.HasResolvedEffects()
+                || !EffectActivationEvaluator.AreTimedConditionsMet(timed, context))
+            {
+                continue;
+            }
+
+            IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+            for (int j = 0; j < resolved.Count; j++)
+            {
+                EffectData effect = resolved[j];
+                if (effect != null
+                    && effect.type == EffectType.HighMobility
+                    && (effect.duration == EffectDuration.UntilEndOfTurn
+                        || effect.duration == EffectDuration.UntilEndOfBattle))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static bool HasPermanentHighMobility(CardData card, CardController runtimeUnit)

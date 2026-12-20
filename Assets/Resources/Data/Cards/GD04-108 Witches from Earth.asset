@@ -31,14 +31,31 @@ MonoBehaviour:
   sourceTitle: 18
   filterType: 0
   color: 1
-  type: 2
+  type: 6
   battleZones: 0
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 12
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: IncomingReduction2_AllyAcademy_UntilEOT
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
+  - timing: 8
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: IncomingReduction2_AllyAcademy_UntilEOT
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: a23c0d1e2f3a4b5c6d7e8f9a0b1c2d3e, type: 2}
   - {fileID: 11400000, guid: a476c241b0c04a009ae19446896c3087, type: 2}
-  pilotIds: []
+  pilotIds:
+  - {fileID: 11400000, guid: 0461dff72b12418c8a7cd3bee1a6c676, type: 2}
   link: []
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1
@@ -48,7 +65,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

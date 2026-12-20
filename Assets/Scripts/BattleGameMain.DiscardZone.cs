@@ -247,9 +247,37 @@ public partial class BattleGameMain
         onComplete?.Invoke();
     }
 
+    /// <summary>トラッシュ選択効果が相手側のトラッシュを見るか。</summary>
+    private static bool EffectUsesOpponentTrash(EffectData effect)
+    {
+        if (effect == null)
+        {
+            return false;
+        }
+
+        if (effect.target == TargetType.EnemyPlayer)
+        {
+            return true;
+        }
+
+        // トラッシュ効果で target が敵ユニット系になっているデータも相手トラッシュへ向ける
+        if ((effect.type == EffectType.ReturnFromTrashToDeckAndShuffle
+                || effect.type == EffectType.ExileFromTrash
+                || effect.type == EffectType.AddFromTrashToHand)
+            && (effect.target == TargetType.EnemyUnit
+                || effect.target == TargetType.EnemyAllUnits
+                || effect.target == TargetType.RestEnemyUnit
+                || effect.target == TargetType.EnemyTokenUnit))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     private CardGameRule ResolveTrashRuleForEffect(PlayerType ownerType, EffectData effect)
     {
-        bool opponentTrash = effect != null && effect.target == TargetType.EnemyPlayer;
+        bool opponentTrash = EffectUsesOpponentTrash(effect);
         return opponentTrash
             ? (ownerType == PlayerType.Player ? enemyCardGameRule : cardGameRule)
             : (ownerType == PlayerType.Player ? cardGameRule : enemyCardGameRule);
@@ -258,6 +286,32 @@ public partial class BattleGameMain
     private static string FormatTrashOwnerLabel(PlayerType trashOwner)
     {
         return trashOwner == PlayerType.Player ? "Your" : "Opponent's";
+    }
+
+    private static List<TrashExileCandidate> CollectAllTrashCardsWithData(CardGameRule trashRule)
+    {
+        List<TrashExileCandidate> candidates = new List<TrashExileCandidate>();
+        if (trashRule == null)
+        {
+            return candidates;
+        }
+
+        IReadOnlyList<int> trashIds = trashRule.GetTrashCardIds();
+        for (int i = 0; i < trashIds.Count; i++)
+        {
+            int cardId = trashIds[i];
+            CardData data = DeckSettinObject.Instance != null
+                ? DeckSettinObject.Instance.GetCardDataById(cardId)
+                : null;
+            if (data == null)
+            {
+                continue;
+            }
+
+            candidates.Add(new TrashExileCandidate(i, cardId, data));
+        }
+
+        return candidates;
     }
 
     private static List<TrashExileCandidate> CollectTrashExileCandidates(CardGameRule trashRule, EffectData effect)
@@ -510,6 +564,295 @@ public partial class BattleGameMain
         }
     }
 
+    /// <summary>
+    /// 特徴つき除外が1枚ずつ連続しているとき、次の効果を返す（GD04-071）。
+    /// 両方選んでからまとめて除外し、片方だけでは除外しない。
+    /// </summary>
+    private static bool TryGetFollowingPairedFeatureExile(
+        IReadOnlyList<EffectData> effects,
+        int index,
+        out EffectData paired)
+    {
+        paired = null;
+        if (effects == null || index < 0 || index + 1 >= effects.Count)
+        {
+            return false;
+        }
+
+        EffectData first = effects[index];
+        EffectData second = effects[index + 1];
+        if (!IsSingleFeatureTrashExile(first) || !IsSingleFeatureTrashExile(second))
+        {
+            return false;
+        }
+
+        paired = second;
+        return true;
+    }
+
+    private static bool IsSingleFeatureTrashExile(EffectData effect)
+    {
+        return effect != null
+            && effect.type == EffectType.ExileFromTrash
+            && effect.abortRemainingChainOnSkip
+            && effect.value == 1
+            && effect.HasTargetFeatureFilter();
+    }
+
+    /// <summary>
+    /// 特徴 ID だけでトラッシュ候補を集める。ステータスやカード種類の既定値では落とさない。
+    /// </summary>
+    private static List<TrashExileCandidate> CollectTrashCardsWithFeatureId(CardGameRule trashRule, int featureId)
+    {
+        List<TrashExileCandidate> candidates = new List<TrashExileCandidate>();
+        if (trashRule == null || featureId <= 0 || DeckSettinObject.Instance == null)
+        {
+            return candidates;
+        }
+
+        IReadOnlyList<int> trashIds = trashRule.GetTrashCardIds();
+        for (int i = 0; i < trashIds.Count; i++)
+        {
+            CardData data = DeckSettinObject.Instance.GetCardDataById(trashIds[i]);
+            if (data == null || !data.HasFeatureId(featureId))
+            {
+                continue;
+            }
+
+            candidates.Add(new TrashExileCandidate(i, trashIds[i], data));
+        }
+
+        return candidates;
+    }
+
+    private static bool TryPickDistinctTrashExileIndices(
+        List<TrashExileCandidate> firstCandidates,
+        List<TrashExileCandidate> secondCandidates,
+        out int firstIndex,
+        out int secondIndex)
+    {
+        firstIndex = -1;
+        secondIndex = -1;
+        if (firstCandidates == null || secondCandidates == null)
+        {
+            return false;
+        }
+
+        for (int a = 0; a < firstCandidates.Count; a++)
+        {
+            int indexA = firstCandidates[a].TrashIndex;
+            for (int b = 0; b < secondCandidates.Count; b++)
+            {
+                int indexB = secondCandidates[b].TrashIndex;
+                if (indexA == indexB)
+                {
+                    continue;
+                }
+
+                firstIndex = indexA;
+                secondIndex = indexB;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 自分のトラッシュから特徴の違うカードを1枚ずつ選び、両方決まってから除外する。
+    /// キャンセル、または片方しか選べないときは何も除外しない。
+    /// </summary>
+    private void ApplyPairedFeatureExileFromTrash(
+        CardController sourceCard,
+        PlayerType ownerType,
+        EffectData first,
+        EffectData second,
+        Action onComplete,
+        Action onSkipped)
+    {
+        StartCoroutine(CoPairedFeatureExileFromTrash(
+            sourceCard,
+            ownerType,
+            first,
+            second,
+            onComplete,
+            onSkipped));
+    }
+
+    private IEnumerator CoPairedFeatureExileFromTrash(
+        CardController sourceCard,
+        PlayerType ownerType,
+        EffectData first,
+        EffectData second,
+        Action onComplete,
+        Action onSkipped)
+    {
+        CardGameRule trashRule = ResolveTrashRuleForEffect(ownerType, first);
+        if (trashRule == null)
+        {
+            (onSkipped ?? onComplete)?.Invoke();
+            yield break;
+        }
+
+        int firstFeatureId = first != null ? first.targetFeatureId : 0;
+        int secondFeatureId = second != null ? second.targetFeatureId : 0;
+        List<TrashExileCandidate> firstPool = CollectTrashCardsWithFeatureId(trashRule, firstFeatureId);
+        List<TrashExileCandidate> secondPool = CollectTrashCardsWithFeatureId(trashRule, secondFeatureId);
+        TryPickDistinctTrashExileIndices(firstPool, secondPool, out int autoFirst, out int autoSecond);
+
+        PlayerType trashOwner = ownerType;
+        string trashLabel = FormatTrashOwnerLabel(trashOwner);
+        int indexA = autoFirst;
+        int indexB = autoSecond;
+        if (ShouldShowExileFromTrashSelectionUi(ownerType))
+        {
+            if (firstPool.Count == 0)
+            {
+                Debug.Log(
+                    $"[Effect] Paired ExileFromTrash — no feature {firstFeatureId} in trash "
+                    + $"count:{trashRule.GetTrashCount()} cardId:{sourceCard?.Data?.id}");
+                (onSkipped ?? onComplete)?.Invoke();
+                yield break;
+            }
+
+            List<int> pickedA = new List<int>();
+            bool skippedA = false;
+            yield return ShowExileFromTrashSelectionCoroutine(
+                sourceCard,
+                trashRule,
+                first,
+                trashLabel,
+                trashOwner,
+                firstPool,
+                1,
+                () => { },
+                () => skippedA = true,
+                pickedA,
+                commitExile: false);
+            if (skippedA || pickedA.Count == 0)
+            {
+                (onSkipped ?? onComplete)?.Invoke();
+                yield break;
+            }
+
+            indexA = pickedA[0];
+            List<TrashExileCandidate> legalSecond = new List<TrashExileCandidate>();
+            for (int i = 0; i < secondPool.Count; i++)
+            {
+                if (secondPool[i].TrashIndex != indexA)
+                {
+                    legalSecond.Add(secondPool[i]);
+                }
+            }
+
+            if (legalSecond.Count == 0)
+            {
+                (onSkipped ?? onComplete)?.Invoke();
+                yield break;
+            }
+
+            List<int> pickedB = new List<int>();
+            bool skippedB = false;
+            yield return ShowExileFromTrashSelectionCoroutine(
+                sourceCard,
+                trashRule,
+                second,
+                trashLabel,
+                trashOwner,
+                legalSecond,
+                1,
+                () => { },
+                () => skippedB = true,
+                pickedB,
+                commitExile: false);
+            if (skippedB || pickedB.Count == 0)
+            {
+                (onSkipped ?? onComplete)?.Invoke();
+                yield break;
+            }
+
+            indexB = pickedB[0];
+        }
+
+        if (indexA < 0 || indexB < 0 || indexA == indexB)
+        {
+            (onSkipped ?? onComplete)?.Invoke();
+            yield break;
+        }
+
+        bool finalized = false;
+        yield return CoTryFinalizeOnMainPaidActivationWithUi(
+            _activeOnMainPaidBlock,
+            ok => finalized = ok);
+        if (!finalized)
+        {
+            (onSkipped ?? onComplete)?.Invoke();
+            yield break;
+        }
+
+        int higher = Mathf.Max(indexA, indexB);
+        int lower = Mathf.Min(indexA, indexB);
+        if (!TryCommitPairedTrashExile(trashRule, firstPool, secondPool, higher, trashLabel, sourceCard, trashOwner)
+            || !TryCommitPairedTrashExile(trashRule, firstPool, secondPool, lower, trashLabel, sourceCard, trashOwner))
+        {
+            Debug.LogWarning(
+                $"[Effect] Paired ExileFromTrash commit failed by cardId:{sourceCard?.Data?.id}");
+            (onSkipped ?? onComplete)?.Invoke();
+            yield break;
+        }
+
+        // GD04-065 と同じ。除外できたら自身をアクティブにする（攻撃フラグも付く）。
+        CardController activateHost = ResolveEffectSourceBattleHost(sourceCard) ?? sourceCard;
+        if (TryApplyActivateByCardEffect(ownerType, activateHost, grantAttack: true))
+        {
+            QueueOnlineUnitActivate(activateHost);
+        }
+
+        onComplete?.Invoke();
+    }
+
+    private bool TryCommitPairedTrashExile(
+        CardGameRule trashRule,
+        List<TrashExileCandidate> firstPool,
+        List<TrashExileCandidate> secondPool,
+        int trashIndex,
+        string trashLabel,
+        CardController sourceCard,
+        PlayerType trashOwner)
+    {
+        CardData data = FindTrashExileData(firstPool, trashIndex);
+        if (data == null)
+        {
+            data = FindTrashExileData(secondPool, trashIndex);
+        }
+
+        if (data == null)
+        {
+            return false;
+        }
+
+        CommitTrashExileAtIndex(trashRule, trashIndex, data, trashLabel, sourceCard, trashOwner);
+        return true;
+    }
+
+    private static CardData FindTrashExileData(List<TrashExileCandidate> pool, int trashIndex)
+    {
+        if (pool == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < pool.Count; i++)
+        {
+            if (pool[i].TrashIndex == trashIndex)
+            {
+                return pool[i].Data;
+            }
+        }
+
+        return null;
+    }
+
     private void ApplyExileFromTrashEffect(
         CardController sourceCard,
         PlayerType ownerType,
@@ -531,7 +874,7 @@ public partial class BattleGameMain
             return;
         }
 
-        PlayerType trashOwner = effect != null && effect.target == TargetType.EnemyPlayer
+        PlayerType trashOwner = EffectUsesOpponentTrash(effect)
             ? (ownerType == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player)
             : ownerType;
         // opponentChoosesTarget: トラッシュ所有者自身が選ぶ（ファラクト等）
@@ -615,7 +958,9 @@ public partial class BattleGameMain
         List<TrashExileCandidate> candidates,
         int pickCount,
         Action onComplete,
-        Action onSkipped = null)
+        Action onSkipped = null,
+        List<int> deferredPick = null,
+        bool commitExile = true)
     {
         if (trashRule == null || candidates == null || candidates.Count == 0 || CardImagePrefab == null)
         {
@@ -645,6 +990,7 @@ public partial class BattleGameMain
         root.transform.SetParent(canvas.transform, false);
         root.transform.SetAsLastSibling();
         root.SetFullSize();
+        EnsureOnActionPopupOverlayCanvas(root, 560);
         Image dim = root.GetComponent<Image>();
         dim.color = new Color(0f, 0f, 0f, 0.62f);
         dim.raycastTarget = true;
@@ -817,6 +1163,18 @@ public partial class BattleGameMain
 
         if (confirmed)
         {
+            if (!commitExile)
+            {
+                if (deferredPick != null)
+                {
+                    deferredPick.Clear();
+                    deferredPick.AddRange(selectedTrashIndices);
+                }
+
+                onComplete?.Invoke();
+                yield break;
+            }
+
             bool finalized = false;
             yield return CoTryFinalizeOnMainPaidActivationWithUi(
                 _activeOnMainPaidBlock,
@@ -879,76 +1237,75 @@ public partial class BattleGameMain
         Action onComplete = null,
         Action onSkipped = null)
     {
-        int magnitude = ResolveEffectMagnitude(effect, ownerType, sourceCard);
-        if (magnitude <= 0)
-        {
-            onComplete?.Invoke();
-            return;
-        }
+        StartCoroutine(CoReturnFromTrashToDeckAndShuffleEffect(
+            sourceCard,
+            ownerType,
+            effect,
+            onComplete,
+            onSkipped));
+    }
 
+    private IEnumerator CoReturnFromTrashToDeckAndShuffleEffect(
+        CardController sourceCard,
+        PlayerType ownerType,
+        EffectData effect,
+        Action onComplete,
+        Action onSkipped)
+    {
+        int magnitude = Mathf.Max(1, ResolveEffectMagnitude(effect, ownerType, sourceCard));
         CardGameRule trashRule = ResolveTrashRuleForEffect(ownerType, effect);
         if (trashRule == null)
         {
             (onSkipped ?? onComplete)?.Invoke();
-            return;
+            yield break;
         }
 
-        PlayerType trashOwner = effect != null && effect.target == TargetType.EnemyPlayer
+        PlayerType trashOwner = EffectUsesOpponentTrash(effect)
             ? (ownerType == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player)
             : ownerType;
         string trashLabel = FormatTrashOwnerLabel(trashOwner);
-        List<TrashExileCandidate> candidates = CollectTrashExileCandidates(trashRule, effect);
-        if (candidates.Count == 0)
-        {
-            Debug.Log(
-                $"[Effect] ReturnFromTrashToDeck skipped — no candidates by cardId:{sourceCard?.Data?.id}");
-            (onSkipped ?? onComplete)?.Invoke();
-            return;
-        }
-
-        if (candidates.Count < magnitude)
-        {
-            Debug.Log(
-                $"[Effect] ReturnFromTrashToDeck skipped — need at least {magnitude} but candidates:{candidates.Count} "
-                + $"by cardId:{sourceCard?.Data?.id}");
-            (onSkipped ?? onComplete)?.Invoke();
-            return;
-        }
+        List<TrashExileCandidate> candidates = CollectAllTrashCardsWithData(trashRule);
+        Debug.Log(
+            $"[Effect] ReturnFromTrashToDeck UI trash:{trashLabel} count:{candidates.Count} "
+            + $"by cardId:{sourceCard?.Data?.id}");
 
         int batchSize = magnitude;
-        int maxPick = effect.requireExactExileCount
-            ? batchSize
-            : (candidates.Count / batchSize) * batchSize;
-        if (maxPick < batchSize)
+        int maxPick = Mathf.Min(magnitude, Mathf.Max(1, candidates.Count));
+        if (effect != null && effect.requireExactExileCount)
         {
-            Debug.Log(
-                $"[Effect] ReturnFromTrashToDeck skipped — maxPick:{maxPick} < batch:{batchSize} "
-                + $"by cardId:{sourceCard?.Data?.id}");
-            (onSkipped ?? onComplete)?.Invoke();
-            return;
+            maxPick = Mathf.Min(batchSize, Mathf.Max(1, candidates.Count));
         }
 
         SetEffectChainReturnFromTrashBatchSize(batchSize);
         SetEffectChainLastReturnFromTrashCount(0);
 
-        if (!IsActingSideForUi(ownerType))
+        bool toDeckBottom = effect == null || effect.returnFromTrashToDeckBottom || EffectUsesOpponentTrash(effect);
+        if (!ShouldShowExileFromTrashSelectionUi(ownerType) && !IsActingSideForUi(ownerType))
         {
             BeginOnlineEffectSyncBatch(ownerType);
+            List<int> returnedIds;
             int returned = ApplyReturnFromTrashToDeckAuto(
                 trashRule,
                 candidates,
                 maxPick,
                 trashLabel,
                 sourceCard,
-                trashOwner);
+                trashOwner,
+                toDeckBottom,
+                out returnedIds);
             MarkOnAttackTrashReturnedForCurrentAttack(returned, batchSize);
             FlushOnlineEffectSyncBatch();
             SyncAllResourceViewsFromRule();
+            yield return CoRevealCardsReturnedToDeckBottom(
+                ownerType,
+                trashOwner,
+                returnedIds,
+                toDeckBottom);
             onComplete?.Invoke();
-            return;
+            yield break;
         }
 
-        StartCoroutine(ShowReturnFromTrashToDeckSelectionCoroutine(
+        yield return ShowReturnFromTrashToDeckSelectionCoroutine(
             sourceCard,
             ownerType,
             trashRule,
@@ -958,9 +1315,9 @@ public partial class BattleGameMain
             candidates,
             batchSize,
             maxPick,
-            effect.requireExactExileCount,
+            effect != null && effect.requireExactExileCount,
             onComplete,
-            onSkipped));
+            onSkipped);
     }
 
     private int ApplyReturnFromTrashToDeckAuto(
@@ -969,7 +1326,9 @@ public partial class BattleGameMain
         int pickCount,
         string trashLabel,
         CardController sourceCard,
-        PlayerType trashOwner)
+        PlayerType trashOwner,
+        bool toDeckBottom,
+        out List<int> returnedIds)
     {
         List<TrashExileCandidate> ordered = new List<TrashExileCandidate>(candidates);
         ordered.Sort((a, b) => b.TrashIndex.CompareTo(a.TrashIndex));
@@ -979,7 +1338,15 @@ public partial class BattleGameMain
             indices.Add(ordered[i].TrashIndex);
         }
 
-        return CommitTrashReturnToDeckAtIndices(trashRule, indices, candidates, trashLabel, sourceCard, trashOwner);
+        return CommitTrashReturnToDeckAtIndices(
+            trashRule,
+            indices,
+            candidates,
+            trashLabel,
+            sourceCard,
+            trashOwner,
+            toDeckBottom,
+            out returnedIds);
     }
 
     private int CommitTrashReturnToDeckAtIndices(
@@ -988,8 +1355,11 @@ public partial class BattleGameMain
         List<TrashExileCandidate> candidates,
         string trashLabel,
         CardController sourceCard,
-        PlayerType trashOwner)
+        PlayerType trashOwner,
+        bool toDeckBottom,
+        out List<int> returnedIds)
     {
+        returnedIds = new List<int>();
         if (trashRule == null || trashIndicesHighToLow == null || trashIndicesHighToLow.Count == 0)
         {
             return 0;
@@ -1009,9 +1379,26 @@ public partial class BattleGameMain
 
             if (removedIds.Count > 0)
             {
-                trashRule.ReturnCardIdsToDeckAndShuffle(removedIds);
+                if (toDeckBottom)
+                {
+                    trashRule.AppendCardsToBottom(removedIds);
+                }
+                else
+                {
+                    trashRule.ReturnCardIdsToDeckAndShuffle(removedIds);
+                }
             }
         });
+
+        if (removedIds.Count > 0)
+        {
+            NotifyLocalZoneTrashToDeck(
+                trashOwner,
+                removedIds,
+                trashRule.GetRemainingCount(),
+                toDeckBottom);
+            SyncGundamRuleDeckCount(trashOwner, trashRule.GetRemainingCount());
+        }
 
         for (int i = 0; i < removedIds.Count; i++)
         {
@@ -1021,7 +1408,56 @@ public partial class BattleGameMain
                 + $"by cardId:{sourceCard?.Data?.id}");
         }
 
+        returnedIds = removedIds;
         return removedIds.Count;
+    }
+
+    private IEnumerator CoRevealCardsReturnedToDeckBottom(
+        PlayerType effectOwner,
+        PlayerType trashOwner,
+        List<int> returnedIds,
+        bool toDeckBottom)
+    {
+        if (returnedIds == null || returnedIds.Count == 0)
+        {
+            yield break;
+        }
+
+        bool initiator = effectOwner == PlayerType.Player && !_applyingRemoteBattleAction;
+        string revealTitle = effectOwner == PlayerType.Enemy
+            ? GameLocale.T(
+                "相手が山札の一番下に戻したカード（公開）",
+                "Opponent returned a card to the bottom of the deck (revealed)")
+            : GameLocale.T(
+                "山札の一番下に戻したカード（公開）",
+                "Card returned to the bottom of the deck (revealed)");
+        if (!toDeckBottom)
+        {
+            revealTitle = effectOwner == PlayerType.Enemy
+                ? GameLocale.T(
+                    "相手がトラッシュから山札へ戻したカード（公開）",
+                    "Opponent returned a card from trash to deck (revealed)")
+                : GameLocale.T(
+                    "トラッシュから山札へ戻したカード（公開）",
+                    "Card returned from trash to deck (revealed)");
+        }
+
+        for (int i = 0; i < returnedIds.Count; i++)
+        {
+            int cardId = returnedIds[i];
+            CardData data = DeckSettinObject.Instance != null
+                ? DeckSettinObject.Instance.GetCardDataById(cardId)
+                : null;
+            string cardName = data != null ? data.cardName : $"id:{cardId}";
+            yield return WaitForHandDiscardRevealAcknowledgedCoroutine(
+                cardId,
+                cardName,
+                trashOwner,
+                effectOwner,
+                isInitiator: initiator,
+                revealTitle: revealTitle,
+                showLocalPanel: true);
+        }
     }
 
     private IEnumerator ShowReturnFromTrashToDeckSelectionCoroutine(
@@ -1038,10 +1474,15 @@ public partial class BattleGameMain
         Action onComplete,
         Action onSkipped = null)
     {
-        if (trashRule == null || candidates == null || candidates.Count == 0 || CardImagePrefab == null)
+        if (trashRule == null || CardImagePrefab == null)
         {
             (onSkipped ?? onComplete)?.Invoke();
             yield break;
+        }
+
+        if (candidates == null)
+        {
+            candidates = new List<TrashExileCandidate>();
         }
 
         Canvas canvas = ResolveBattleCanvas();
@@ -1063,12 +1504,16 @@ public partial class BattleGameMain
         root.transform.SetParent(canvas.transform, false);
         root.transform.SetAsLastSibling();
         root.SetFullSize();
+        EnsureOnActionPopupOverlayCanvas(root, 560);
         Image dim = root.GetComponent<Image>();
         dim.color = new Color(0f, 0f, 0f, 0.62f);
         dim.raycastTarget = true;
 
         TextMeshProUGUI title = root.CreateChildTextCustom("ReturnTrashTitle", UIAnchor.TopCenter, 760, 48);
-        title.text = GameLocale.T("トラッシュから山札へ", "Return from trash to deck");
+        bool toDeckBottom = effect == null || effect.returnFromTrashToDeckBottom || EffectUsesOpponentTrash(effect);
+        title.text = toDeckBottom
+            ? GameLocale.T("相手のトラッシュから1枚選ぶ", "Choose 1 card from the opponent's trash")
+            : GameLocale.T("トラッシュから山札へ", "Return from trash to deck");
         title.fontSize = 26;
         title.fontStyle = FontStyles.Bold;
         title.color = Color.white;
@@ -1077,9 +1522,13 @@ public partial class BattleGameMain
         TextMeshProUGUI subtitle = root.CreateChildTextCustom("ReturnTrashSubtitle", UIAnchor.TopCenter, 760, 36);
         if (requireExactPickCount && maxPick <= 1)
         {
-            subtitle.text = GameLocale.T(
-                $"{trashLabel}のトラッシュから{filterLabel}を1枚選んで山札に戻す",
-                $"Choose 1 {filterLabel} from {trashLabel} trash to return to deck");
+            subtitle.text = toDeckBottom
+                ? GameLocale.T(
+                    $"{trashLabel}のトラッシュから{filterLabel}を1枚選び山札の一番下に戻す",
+                    $"Choose 1 {filterLabel} from {trashLabel} trash and put it on the bottom of its owner's deck")
+                : GameLocale.T(
+                    $"{trashLabel}のトラッシュから{filterLabel}を1枚選んで山札に戻す",
+                    $"Choose 1 {filterLabel} from {trashLabel} trash to return to deck");
         }
         else if (requireExactPickCount)
         {
@@ -1151,6 +1600,20 @@ public partial class BattleGameMain
 
         if (content != null)
         {
+            if (candidates.Count == 0)
+            {
+                TextMeshProUGUI empty = content.gameObject.CreateChildTextCustom(
+                    "EmptyReturnTrash",
+                    UIAnchor.TopCenter,
+                    640,
+                    48);
+                empty.SetLocalizedText(
+                    "相手のトラッシュにカードがありません",
+                    "Opponent's trash is empty");
+                empty.fontSize = 22;
+                empty.color = new Color(0.9f, 0.9f, 0.9f, 1f);
+            }
+
             for (int i = 0; i < candidates.Count; i++)
             {
                 TrashExileCandidate candidate = candidates[i];
@@ -1233,16 +1696,29 @@ public partial class BattleGameMain
 
         if (confirmed)
         {
+            bool finalized = false;
+            yield return CoTryFinalizeOnMainPaidActivationWithUi(
+                _activeOnMainPaidBlock,
+                ok => finalized = ok);
+            if (!finalized && _activeOnMainPaidBlock.Timed != null)
+            {
+                (onSkipped ?? onComplete)?.Invoke();
+                yield break;
+            }
+
             List<int> orderedIndices = new List<int>(selectedTrashIndices);
             orderedIndices.Sort((a, b) => b.CompareTo(a));
             BeginOnlineEffectSyncBatch(ownerType);
+            List<int> returnedIds;
             int returned = CommitTrashReturnToDeckAtIndices(
                 trashRule,
                 orderedIndices,
                 candidates,
                 trashLabel,
                 sourceCard,
-                trashOwner);
+                trashOwner,
+                toDeckBottom,
+                out returnedIds);
             MarkOnAttackTrashReturnedForCurrentAttack(returned, batchSize);
             FlushOnlineEffectSyncBatch();
             SyncAllResourceViewsFromRule();
@@ -1253,6 +1729,11 @@ public partial class BattleGameMain
                 yield break;
             }
 
+            yield return CoRevealCardsReturnedToDeckBottom(
+                ownerType,
+                trashOwner,
+                returnedIds,
+                toDeckBottom);
             onComplete?.Invoke();
             yield break;
         }

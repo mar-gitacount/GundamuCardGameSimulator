@@ -226,6 +226,13 @@ public partial class BattleGameMain
                 continue;
             }
 
+            if (effect != null
+                && !string.IsNullOrWhiteSpace(effect.targetCardNameContains)
+                && !CardNameContainsMatcher.Matches(unit.Data.cardName, effect.targetCardNameContains.Trim()))
+            {
+                continue;
+            }
+
             result.Add(unit);
         }
 
@@ -468,5 +475,131 @@ public partial class BattleGameMain
             $"[MountSelfFromTrash] {pilotData.cardName}(id:{pilotData.id}) → "
             + $"{hostUnit.Data.cardName} AP:{hostUnit.CurrentPower} HP:{hostUnit.CurrentHp}");
         return true;
+    }
+
+    private struct PendingPaidCommandMount
+    {
+        public PlayerType OwnerType;
+        public int CardId;
+        public CardData Card;
+        public EffectData Effect;
+    }
+
+    private readonly List<PendingPaidCommandMount> _pendingPaidCommandMounts =
+        new List<PendingPaidCommandMount>();
+
+    /// <summary>
+    /// EX除外監視の「支払ったコマンドをトラッシュからセット」は、
+    /// コマンドがトラッシュへ送られるまで保留する（GD04-021）。
+    /// ブロックがこの効果だけのとき true（通常の発動元セットはしない）。
+    /// </summary>
+    private bool TryQueuePaidCommandMountAfterTrash(
+        PlayerType ownerType,
+        CardData paidCard,
+        TimedEffectData timed)
+    {
+        IReadOnlyList<EffectData> effects = timed != null ? timed.GetResolvedEffects() : null;
+        if (effects == null || effects.Count == 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < effects.Count; i++)
+        {
+            EffectData effect = effects[i];
+            if (effect == null || !effect.mountPaidCardFromTrash)
+            {
+                return false;
+            }
+        }
+
+        if (paidCard == null || !paidCard.IsCommand() || !paidCard.IsPilot())
+        {
+            Debug.Log(
+                $"[MountPaidCommand] セット対象外のためスキップ paid:{paidCard?.cardName} "
+                + $"command:{paidCard != null && paidCard.IsCommand()} pilot:{paidCard != null && paidCard.IsPilot()}");
+            return true;
+        }
+
+        for (int i = _pendingPaidCommandMounts.Count - 1; i >= 0; i--)
+        {
+            PendingPaidCommandMount existing = _pendingPaidCommandMounts[i];
+            if (existing.OwnerType == ownerType && existing.CardId == paidCard.id)
+            {
+                _pendingPaidCommandMounts.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < effects.Count; i++)
+        {
+            _pendingPaidCommandMounts.Add(new PendingPaidCommandMount
+            {
+                OwnerType = ownerType,
+                CardId = paidCard.id,
+                Card = paidCard,
+                Effect = effects[i]
+            });
+        }
+
+        Debug.Log(
+            $"[MountPaidCommand] トラッシュ後にセットを保留 {paidCard.cardName}(id:{paidCard.id}) owner:{ownerType}");
+        return true;
+    }
+
+    private void DiscardPendingPaidCommandMounts(PlayerType ownerType, int cardId)
+    {
+        for (int i = _pendingPaidCommandMounts.Count - 1; i >= 0; i--)
+        {
+            PendingPaidCommandMount pending = _pendingPaidCommandMounts[i];
+            if (pending.OwnerType == ownerType && (cardId <= 0 || pending.CardId == cardId))
+            {
+                _pendingPaidCommandMounts.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>コマンドがトラッシュに入ったあと、保留していたセットを聞く。</summary>
+    private void TryExecutePendingPaidCommandMounts(
+        PlayerType ownerType,
+        int cardId,
+        CardData cardData,
+        Action onComplete)
+    {
+        List<EffectData> effects = new List<EffectData>();
+        CardData paid = cardData;
+        for (int i = _pendingPaidCommandMounts.Count - 1; i >= 0; i--)
+        {
+            PendingPaidCommandMount pending = _pendingPaidCommandMounts[i];
+            if (pending.OwnerType != ownerType || pending.CardId != cardId)
+            {
+                continue;
+            }
+
+            if (pending.Effect != null)
+            {
+                effects.Insert(0, pending.Effect);
+            }
+
+            if (paid == null)
+            {
+                paid = pending.Card;
+            }
+
+            _pendingPaidCommandMounts.RemoveAt(i);
+        }
+
+        if (effects.Count == 0 || cardId <= 0)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        TryExecuteDeferredMountSelfFromTrashChain(
+            ownerType,
+            cardId,
+            paid,
+            effects,
+            0,
+            onComplete);
     }
 }

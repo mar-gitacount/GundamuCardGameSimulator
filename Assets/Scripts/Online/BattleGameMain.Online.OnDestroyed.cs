@@ -208,6 +208,7 @@ public partial class BattleGameMain
         int requestId,
         CardController destroyedBy = null)
     {
+        NoteDestroyDeclaredDuringOwnerTurn(unit, ResolveCardOwner(unit != null ? unit.transform : null));
         _remoteDestroyedResolutionQueue.Enqueue(new RemoteDestroyedResolution
         {
             Unit = unit,

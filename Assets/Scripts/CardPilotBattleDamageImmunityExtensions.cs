@@ -120,6 +120,11 @@ public static class CardPilotBattleDamageImmunityExtensions
                 continue;
             }
 
+            if (effect.filterTargetIsBlocker && !damageSource.HasBlockerKeywordForEffectTarget())
+            {
+                continue;
+            }
+
             if (effect.GrantsBattleDamageImmunityFromAnyEnemyUnit())
             {
                 Debug.Log(
@@ -166,6 +171,11 @@ public static class CardPilotBattleDamageImmunityExtensions
             {
                 EffectData effect = effects[ei];
                 if (effect == null || effect.type != EffectType.BattleDamageImmunityFromLowApEnemy)
+                {
+                    continue;
+                }
+
+                if (effect.filterTargetIsBlocker && !damageSource.HasBlockerKeywordForEffectTarget())
                 {
                     continue;
                 }

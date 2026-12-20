@@ -138,6 +138,31 @@ public partial class BattleGameMain
             || HasOwnerExBasePoints(ownerType);
     }
 
+    /// <summary>効果ダメージ後の配備ベース。HP表示を更新し、0ならベースとして破壊する。</summary>
+    private bool FinishEffectDamageOnDeployedBaseIfNeeded(CardController target)
+    {
+        if (target == null || target.Data == null || target.Data.type != Type.Base || !IsCardInBaseSlot(target))
+        {
+            return false;
+        }
+
+        PlayerType owner = ResolveDeployedBaseOwner(target);
+        Gundam2024RuleScript.PlayerSide side = ToRuleSide(owner);
+        RefreshDeployedBaseHpOverlay(target);
+        SyncBaseZoneHeaderDisplay(side);
+        MarkPendingDefenderDeployedBaseHpForOnlineSync(target.CurrentHp);
+        if (target.CurrentHp > 0)
+        {
+            return false;
+        }
+
+        CardGameRule ownerRule = owner == PlayerType.Player ? cardGameRule : enemyCardGameRule;
+        SendDeployedBaseToTrash(target, owner, ownerRule);
+        QueueOnlineDestroyDeployedBase(owner);
+        Debug.Log($"[EffectDamage] 配備ベースを効果ダメージで破壊 {target.Data.cardName} owner:{owner}");
+        return true;
+    }
+
     private bool IsCardInBaseSlot(CardController card)
     {
         if (card == null)
@@ -1359,7 +1384,8 @@ public partial class BattleGameMain
         if (ShouldIgnoreThisDeployedBaseDamageFromEnemyNonTokenUnitLevelOrLess(
                 defenderBase,
                 sourceUnit,
-                targetSide))
+                targetSide,
+                isBattleDamage: false))
         {
             logMessage =
                 $"[EffectDamage] Deployed Base ignores non-token Lv-or-less unit damage "
@@ -1798,7 +1824,8 @@ public partial class BattleGameMain
                 defenderBase,
                 attacker,
                 targetSide,
-                attackerOwnerHint))
+                attackerOwnerHint,
+                isBattleDamage: true))
         {
             logMessage =
                 $"[Attack] Deployed Base ignores non-token Lv-or-less unit damage "
@@ -1826,7 +1853,7 @@ public partial class BattleGameMain
 
         int hpBefore = defenderBase.CurrentHp;
         defenderBase.ApplyDamage(power);
-        NotifyThisBaseReceivedBattleDamageIfNeeded(defenderBase, hpBefore);
+        NotifyThisBaseReceivedBattleDamageIfNeeded(defenderBase, hpBefore, attacker);
         MarkPendingDefenderDeployedBaseHpForOnlineSync(defenderBase.CurrentHp);
         PlayerType defenderOwner = targetSide == Gundam2024RuleScript.PlayerSide.Player
             ? PlayerType.Player
@@ -1858,5 +1885,291 @@ public partial class BattleGameMain
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// 【配備時】相手のベース1つに効果ダメージ（GD04-043）。配備ベースと EXベースの両方を選べる。
+    /// </summary>
+    private static bool IsDamageEnemyBaseSelectEffect(EffectData effect)
+    {
+        return effect != null
+            && effect.type == EffectType.Damage
+            && effect.target == TargetType.EnemyUnit
+            && effect.filterByTargetCardType
+            && effect.targetCardType == Type.Base;
+    }
+
+    /// <summary>
+    /// 相手の配備ベース／EXベースへ効果ダメージを選んで与える。
+    /// 候補が無ければ false（通常の対象不足処理へ）。
+    /// </summary>
+    private bool TryBeginSelectEnemyBaseOrExDamage(
+        CardController sourceCard,
+        PlayerType ownerType,
+        EffectData effect,
+        Action onDone,
+        Action skipAction)
+    {
+        if (!IsDamageEnemyBaseSelectEffect(effect) || gundamRule == null)
+        {
+            return false;
+        }
+
+        PlayerType enemy = ownerType == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player;
+        Gundam2024RuleScript.PlayerSide enemySide = ToRuleSide(enemy);
+        CardController deployed = GetDeployedBaseForRuleSide(enemySide);
+        bool hasDeployed = deployed != null && deployed.Data != null && deployed.CurrentHp > 0;
+        Gundam2024RuleScript.PlayerState enemyState = enemy == PlayerType.Player
+            ? gundamRule.Player
+            : gundamRule.Enemy;
+        bool hasEx = enemyState != null && enemyState.exBase > 0;
+        if (!hasDeployed && !hasEx)
+        {
+            return false;
+        }
+
+        int amount = effect.value > 0 ? effect.value : 1;
+        if (!RequiresInteractiveManualUnitSelectionUi(ownerType))
+        {
+            if (hasEx && (!hasDeployed || enemyState.exBase <= amount))
+            {
+                ApplyChosenEnemyExBaseEffectDamage(sourceCard, enemySide, amount);
+            }
+            else
+            {
+                ApplyChosenEnemyDeployedBaseEffectDamage(sourceCard, enemySide, amount, deployed);
+            }
+
+            onDone?.Invoke();
+            return true;
+        }
+
+        if (hasDeployed && !hasEx)
+        {
+            ApplyChosenEnemyDeployedBaseEffectDamage(sourceCard, enemySide, amount, deployed);
+            onDone?.Invoke();
+            return true;
+        }
+
+        if (hasEx && !hasDeployed)
+        {
+            ApplyChosenEnemyExBaseEffectDamage(sourceCard, enemySide, amount);
+            onDone?.Invoke();
+            return true;
+        }
+
+        _ = skipAction;
+        OpenEnemyBaseOrExDamageChoiceUi(
+            sourceCard,
+            ownerType,
+            enemySide,
+            amount,
+            deployed,
+            enemyState.exBase,
+            onDone);
+        return true;
+    }
+
+    private void ApplyChosenEnemyDeployedBaseEffectDamage(
+        CardController sourceCard,
+        Gundam2024RuleScript.PlayerSide targetSide,
+        int amount,
+        CardController deployed)
+    {
+        if (amount <= 0 || deployed == null)
+        {
+            return;
+        }
+
+        PlayerType owner = targetSide == Gundam2024RuleScript.PlayerSide.Player
+            ? PlayerType.Player
+            : PlayerType.Enemy;
+        Gundam2024RuleScript.PlayerState targetState = targetSide == Gundam2024RuleScript.PlayerSide.Player
+            ? gundamRule.Player
+            : gundamRule.Enemy;
+        int shieldBefore = targetState != null ? targetState.shield : 0;
+        int exBefore = targetState != null ? targetState.exBase : 0;
+
+        BeginOnlineEffectSyncBatch(ResolveCardOwner(sourceCard != null ? sourceCard.transform : null));
+        if (TryApplyEffectDamageToDeployedBase(
+                targetSide,
+                amount,
+                out string logMessage,
+                out bool destroyed,
+                sourceCard))
+        {
+            if (!string.IsNullOrEmpty(logMessage))
+            {
+                Debug.Log(logMessage);
+            }
+
+            if (destroyed)
+            {
+                QueueOnlineDestroyDeployedBase(owner);
+            }
+            else
+            {
+                CardController live = GetDeployedBaseForRuleSide(targetSide);
+                if (live != null)
+                {
+                    QueueOnlineUnitDamage(live, sourceCard);
+                    live.SetBattleStatOverlayVisible(true);
+                    RefreshDeployedBaseHpOverlay(live);
+                }
+            }
+        }
+
+        FlushOnlineEffectSyncBatch();
+        SyncAllResourceViewsFromRule();
+        TryNotifyOnlineDefenderAreaStateAfterEffectDamage(targetSide, shieldBefore, exBefore);
+    }
+
+    private void ApplyChosenEnemyExBaseEffectDamage(
+        CardController sourceCard,
+        Gundam2024RuleScript.PlayerSide targetSide,
+        int amount)
+    {
+        if (amount <= 0 || gundamRule == null)
+        {
+            return;
+        }
+
+        Gundam2024RuleScript.PlayerState target = targetSide == Gundam2024RuleScript.PlayerSide.Player
+            ? gundamRule.Player
+            : gundamRule.Enemy;
+        int shieldBefore = target != null ? target.shield : 0;
+        int exBefore = target != null ? target.exBase : 0;
+
+        if (ShouldIgnoreShieldAreaDamageFromEnemyUnit(targetSide, sourceCard)
+            || ShouldIgnoreFriendlyBaseDamageFromLinkedRestedUnitLevelOrLess(
+                null,
+                sourceCard,
+                targetSide))
+        {
+            Debug.Log(
+                $"[EffectDamage] EX Base immune to unit damage (side:{targetSide}, source:"
+                + $"{(sourceCard?.Data != null ? sourceCard.Data.cardName : "-")}).");
+            return;
+        }
+
+        int exDamage = ResolveEffectDamageAmount(amount);
+        if (target == null || target.exBase <= 0 || exDamage <= 0)
+        {
+            return;
+        }
+
+        BeginOnlineEffectSyncBatch(ResolveCardOwner(sourceCard != null ? sourceCard.transform : null));
+        gundamRule.DamageExBaseOnly(targetSide, exDamage);
+        RefreshConditionalBlockerAbilities();
+        Debug.Log($"[EffectDamage] Dealt {exDamage} to EX Base (now {target.exBase}).");
+        SyncResourceViewsFromRule(targetSide);
+        SyncBaseZoneHeaderDisplay(targetSide);
+        if (targetSide == Gundam2024RuleScript.PlayerSide.Player)
+        {
+            NotifyLocalDeployExBaseSynced(PlayerType.Player);
+        }
+
+        FlushOnlineEffectSyncBatch();
+        SyncAllResourceViewsFromRule();
+        if (targetSide == Gundam2024RuleScript.PlayerSide.Enemy)
+        {
+            TryNotifyOnlineDefenderAreaStateAfterEffectDamage(targetSide, shieldBefore, exBefore);
+        }
+        else if (target != null && target.exBase != exBefore)
+        {
+            NotifyLocalDeployExBaseSynced(PlayerType.Player);
+        }
+    }
+
+    private void OpenEnemyBaseOrExDamageChoiceUi(
+        CardController sourceCard,
+        PlayerType ownerType,
+        Gundam2024RuleScript.PlayerSide enemySide,
+        int amount,
+        CardController deployed,
+        int exHp,
+        Action onDone)
+    {
+        DestroyActiveOnActionPopupIfAny();
+        Canvas canvas = ResolveBattleCanvas();
+        if (canvas == null)
+        {
+            ApplyChosenEnemyDeployedBaseEffectDamage(sourceCard, enemySide, amount, deployed);
+            onDone?.Invoke();
+            return;
+        }
+
+        GameObject root = new GameObject(
+            "EnemyBaseOrExDamageChoice",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image));
+        activeOnActionPopupRoot = root;
+        isOnActionPopupOpen = true;
+        root.transform.SetParent(canvas.transform, false);
+        root.transform.SetAsLastSibling();
+        root.SetFullSize();
+        Canvas overlayCanvas = root.GetComponent<Canvas>();
+        if (overlayCanvas == null)
+        {
+            overlayCanvas = root.AddComponent<Canvas>();
+        }
+
+        overlayCanvas.overrideSorting = true;
+        overlayCanvas.sortingOrder = 520;
+        if (root.GetComponent<GraphicRaycaster>() == null)
+        {
+            root.AddComponent<GraphicRaycaster>();
+        }
+
+        Image dim = root.GetComponent<Image>();
+        dim.color = new Color(0f, 0f, 0f, 0.62f);
+        dim.raycastTarget = true;
+
+        TextMeshProUGUI title = root.CreateChildTextCustom("Title", UIAnchor.TopCenter, 720, 56);
+        title.SetLocalizedText(
+            "ダメージを与える相手のベースを選択",
+            "Choose an opponent Base to damage");
+        title.fontSize = 26;
+        title.fontStyle = FontStyles.Bold;
+        title.color = Color.white;
+        title.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -90f);
+
+        string deployedName = deployed != null && deployed.Data != null
+            ? deployed.Data.cardName
+            : GameLocale.T("配備ベース", "Deployed Base");
+        int deployedHp = deployed != null ? deployed.CurrentHp : 0;
+        Button deployedBtn = root.CreateChildButton(
+            GameLocale.T(
+                $"{deployedName}（HP {deployedHp}）",
+                $"{deployedName} (HP {deployedHp})"));
+        RectTransform deployedRt = deployedBtn.GetComponent<RectTransform>();
+        deployedRt.anchorMin = new Vector2(0.5f, 1f);
+        deployedRt.anchorMax = new Vector2(0.5f, 1f);
+        deployedRt.pivot = new Vector2(0.5f, 1f);
+        deployedRt.sizeDelta = new Vector2(520f, 56f);
+        deployedRt.anchoredPosition = new Vector2(0f, -180f);
+
+        Button exBtn = root.CreateChildButton(
+            GameLocale.T($"EXベース（HP {exHp}）", $"EX Base (HP {exHp})"));
+        RectTransform exRt = exBtn.GetComponent<RectTransform>();
+        exRt.anchorMin = new Vector2(0.5f, 1f);
+        exRt.anchorMax = new Vector2(0.5f, 1f);
+        exRt.pivot = new Vector2(0.5f, 1f);
+        exRt.sizeDelta = new Vector2(520f, 56f);
+        exRt.anchoredPosition = new Vector2(0f, -250f);
+
+        deployedBtn.onClick.AddListener(() =>
+        {
+            DestroyActiveOnActionPopupIfAny();
+            ApplyChosenEnemyDeployedBaseEffectDamage(sourceCard, enemySide, amount, deployed);
+            onDone?.Invoke();
+        });
+        exBtn.onClick.AddListener(() =>
+        {
+            DestroyActiveOnActionPopupIfAny();
+            ApplyChosenEnemyExBaseEffectDamage(sourceCard, enemySide, amount);
+            onDone?.Invoke();
+        });
     }
 }

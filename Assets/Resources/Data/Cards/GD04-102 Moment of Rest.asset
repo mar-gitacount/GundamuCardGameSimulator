@@ -111,7 +111,7 @@ MonoBehaviour:
     requireChainObservationContext: 0
     effectsName: 
     effects:
-    - type: 10
+    - type: 69
       value: 1
       target: 7
       selectionMode: 1

@@ -32,7 +32,7 @@ MonoBehaviour:
   filterType: 0
   color: 1
   type: 3
-  battleZones: 0
+  battleZones: 1
   attackFlg: 0
   timedEffects:
   - timing: 5
@@ -51,6 +51,14 @@ MonoBehaviour:
     activationCost: 0
     oncePerTurn: 0
     observedUnitTriggerKind: -1
+  - timing: 33
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: BuffAllyAcademy_Ap2_UntilEOT
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: a23c0d1e2f3a4b5c6d7e8f9a0b1c2d3e, type: 2}
   - {fileID: 11400000, guid: 3bc2529d809148c287cb66fe282be91a, type: 2}
@@ -64,7 +72,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

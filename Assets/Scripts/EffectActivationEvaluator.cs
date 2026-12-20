@@ -201,6 +201,18 @@ public sealed class EffectActivationContext
             ownerAllyBattleDamageKillFeatureIdsThisTurn ?? System.Array.Empty<int>();
     }
 
+    /// <summary>いま発動したコマンド。〔シャッフル同盟〕コマンド発動時の監視条件用。</summary>
+    public CardData ActivatedCommand { get; set; }
+
+    /// <summary>攻撃宣言中のユニット。コマンドの「アタック中のユニット」判定用。</summary>
+    public CardController CurrentAttackingUnit { get; set; }
+
+    /// <summary>
+    /// このターン、効果源以外の〔ミリシャ〕または〔ディアナ・カウンター〕ユニットの効果に①以上支払った。
+    /// GD04-069。ソースごとに Build 側がセットする。
+    /// </summary>
+    public bool OwnerPaidOtherMilitiaOrDianaCounterUnitEffectThisTurn { get; set; }
+
     public EffectActivationContext WithFrozenOwnerBattleAliveUnitCount(int count)
     {
         if (count < 0 || count == FrozenOwnerBattleAliveUnitCount)
@@ -239,7 +251,7 @@ public sealed class EffectActivationContext
         bool? priorChainDealtDamage = null,
         IReadOnlyList<CardController> priorChainPickedUnits = null)
     {
-        return new EffectActivationContext(
+        EffectActivationContext clone = new EffectActivationContext(
             OwnerType,
             SourceCard,
             PlayerBattleZone,
@@ -278,6 +290,9 @@ public sealed class EffectActivationContext
             OpponentHasDeployedBase,
             OpponentExResource,
             OwnerAllyBattleDamageKillFeatureIdsThisTurn);
+        clone.ActivatedCommand = ActivatedCommand;
+        clone.CurrentAttackingUnit = CurrentAttackingUnit;
+        return clone;
     }
 }
 
@@ -691,9 +706,41 @@ public static class EffectActivationEvaluator
             return EvaluateMountedPilotIsColor(c, ctx);
         }
 
+        if (c.checkKind == EffectActivationCheckKind.ContextMountedPilotHasFeature)
+        {
+            return EvaluateContextMountedPilotHasFeature(c, ctx);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.MountHostUnitIsColor)
+        {
+            return EvaluateMountHostUnitIsColor(c, ctx);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.MountHostHasFeature)
+        {
+            return EvaluateMountHostHasFeature(c, ctx);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.MountHostIsNotSource)
+        {
+            return ctx?.MountHostUnit != null
+                && ctx.SourceCard != null
+                && ctx.MountHostUnit != ctx.SourceCard;
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.OpponentHasDamagedUnit)
+        {
+            return EvaluateOpponentHasDamagedUnit(ctx);
+        }
+
         if (c.checkKind == EffectActivationCheckKind.OwnerPaidUnitEffectCostThisTurn)
         {
             return EvaluateOwnerPaidUnitEffectCostThisTurn(c, ctx);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.OwnerPaidOtherMilitiaOrDianaCounterUnitEffectThisTurn)
+        {
+            return ctx != null && ctx.OwnerPaidOtherMilitiaOrDianaCounterUnitEffectThisTurn;
         }
 
         if (c.checkKind == EffectActivationCheckKind.OwnerDrewWithEffectThisTurn)
@@ -705,6 +752,16 @@ public static class EffectActivationEvaluator
         {
             return ctx != null
                 && (ctx.SourceAttackingEnemyUnit || ctx.SourceAttackingEnemyPlayer);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.ActivatedCommandHasFeature)
+        {
+            return EvaluateActivatedCommandHasFeature(c, ctx);
+        }
+
+        if (c.checkKind == EffectActivationCheckKind.OwnerHasAttackingUnitWithFeatureAndName)
+        {
+            return EvaluateOwnerHasAttackingUnitWithFeatureAndName(c, ctx);
         }
 
         if (c.checkKind == EffectActivationCheckKind.BattlingEnemyUnitStat)
@@ -786,7 +843,16 @@ public static class EffectActivationEvaluator
         if (c.checkKind == EffectActivationCheckKind.CompareTrashCardCount)
         {
             IReadOnlyList<int> trashIds = ResolveTrashZone(ctx, c.boardSide);
-            int trashCount = trashIds != null ? trashIds.Count : 0;
+            int trashCount;
+            if (c.observedCardType == Type.Command || c.observedCardType == Type.CommandPilot)
+            {
+                trashCount = TrashCardQuery.CountCommands(trashIds);
+            }
+            else
+            {
+                trashCount = trashIds != null ? trashIds.Count : 0;
+            }
+
             return CompareInts(trashCount, c.unitCountThreshold, c.unitCountCompareOp);
         }
 
@@ -1059,6 +1125,74 @@ public static class EffectActivationEvaluator
         return pilot != null
             && pilot.Data != null
             && CardMatchesAnyActivationFeature(pilot.Data, required);
+    }
+
+    private static bool EvaluateActivatedCommandHasFeature(
+        EffectActivationCondition c,
+        EffectActivationContext ctx)
+    {
+        CardData command = ctx != null ? ctx.ActivatedCommand : null;
+        if (command == null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<CardFeatureData> required = c.GetActivationFeatures();
+        return required != null && required.Count > 0 && command.HasAnyFeature(required);
+    }
+
+    /// <summary>攻撃中の自分のユニットが、特徴とカード名を満たすか。</summary>
+    private static bool EvaluateOwnerHasAttackingUnitWithFeatureAndName(
+        EffectActivationCondition c,
+        EffectActivationContext ctx)
+    {
+        CardController attacker = ctx != null ? ctx.CurrentAttackingUnit : null;
+        if (c == null
+            || ctx == null
+            || attacker == null
+            || attacker.Data == null
+            || !attacker.Data.IsUnitLike()
+            || attacker.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        IReadOnlyList<CardController> zone = ctx.OwnerType == BattleGameMain.PlayerType.Player
+            ? ctx.PlayerBattleZone
+            : ctx.EnemyBattleZone;
+        bool owned = false;
+        if (zone != null)
+        {
+            for (int i = 0; i < zone.Count; i++)
+            {
+                if (ReferenceEquals(zone[i], attacker))
+                {
+                    owned = true;
+                    break;
+                }
+            }
+        }
+
+        if (!owned)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(c.cardNameContains)
+            && !UnitCardNameContains(attacker.Data.cardName, c.cardNameContains.Trim()))
+        {
+            return false;
+        }
+
+        IReadOnlyList<CardFeatureData> required = c.GetActivationFeatures();
+        if (required != null && required.Count > 0
+            && !attacker.HasAnyFeature(required)
+            && !attacker.Data.HasAnyFeature(required))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     private static bool EvaluateOwnerBattleUnitNameContains(EffectActivationCondition c, EffectActivationContext ctx)
@@ -1504,6 +1638,13 @@ public static class EffectActivationEvaluator
             }
 
             if (!UnitMatchesActivationFeature(pilot, c))
+            {
+                continue;
+            }
+
+            // Equal のとき compareValue は CardColor（未指定 GreaterOrEqual は色を見ない）
+            if (c.compareOp == EffectCompareOperator.Equal
+                && (int)pilot.Data.color != c.compareValue)
             {
                 continue;
             }
@@ -1982,12 +2123,43 @@ public static class EffectActivationEvaluator
         return ctx.MountHostUnit != null && ReferenceEquals(unit, ctx.MountHostUnit);
     }
 
+    /// <summary>
+    /// レジストリ解決に失敗しても featureId 指定があればフィルタありとみなす。
+    /// </summary>
+    private static bool HasOtherUnitWithFeatureFilter(EffectActivationCondition c)
+    {
+        if (c == null)
+        {
+            return false;
+        }
+
+        if (c.HasActivationFeatureFilter() || c.featureId > 0)
+        {
+            return true;
+        }
+
+        if (c.featureIds == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < c.featureIds.Length; i++)
+        {
+            if (c.featureIds[i] > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>発動元以外の、指定 Feature を持つ生存味方ユニットが minimumCount 体以上か。</summary>
     private static bool EvaluateOwnerHasOtherUnitWithFeature(
         EffectActivationCondition c,
         EffectActivationContext ctx)
     {
-        if (c == null || ctx == null || !c.HasActivationFeatureFilter())
+        if (c == null || ctx == null || !HasOtherUnitWithFeatureFilter(c))
         {
             return false;
         }
@@ -2038,6 +2210,37 @@ public static class EffectActivationEvaluator
         }
 
         return CompareInts(ctx.OwnerTotalLevel, c.compareValue, c.compareOp);
+    }
+
+    /// <summary>相手バトルゾーンに、HPが最大未満の生存ユニットがいるか。</summary>
+    private static bool EvaluateOpponentHasDamagedUnit(EffectActivationContext ctx)
+    {
+        if (ctx == null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<CardController> zone = ResolveZone(ctx, EffectBoardSide.OpponentBattleZone);
+        if (zone == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            CardController unit = zone[i];
+            if (unit == null || unit.Data == null || unit.CurrentHp <= 0)
+            {
+                continue;
+            }
+
+            if (unit.IsDamagedForWhileDamagedEffects())
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool EvaluateOwnerExResource(EffectActivationCondition c, EffectActivationContext ctx)
@@ -2416,6 +2619,131 @@ public static class EffectActivationEvaluator
         }
 
         return (int)pilot.Data.color == c.compareValue;
+    }
+
+    /// <summary>コンテキストの搭乗パイロット（いまセットされた側）が Feature 条件を満たすか。</summary>
+    private static bool EvaluateContextMountedPilotHasFeature(
+        EffectActivationCondition c,
+        EffectActivationContext ctx)
+    {
+        if (c == null || ctx == null)
+        {
+            return false;
+        }
+
+        CardController pilot = ctx.MountedPilot;
+        if (pilot == null && ctx.MountHostUnit != null)
+        {
+            pilot = ctx.MountHostUnit.MountedPilot;
+        }
+
+        return PilotMeetsMountedPilotCondition(pilot, c);
+    }
+
+    /// <summary>搭乗ホストの色が compareValue と一致するか。</summary>
+    private static bool EvaluateMountHostUnitIsColor(EffectActivationCondition c, EffectActivationContext ctx)
+    {
+        if (c == null || ctx?.MountHostUnit?.Data == null)
+        {
+            return false;
+        }
+
+        return (int)ctx.MountHostUnit.Data.color == c.compareValue;
+    }
+
+    private static bool EvaluateMountHostHasFeature(EffectActivationCondition c, EffectActivationContext ctx)
+    {
+        if (c == null || ctx?.MountHostUnit == null)
+        {
+            return false;
+        }
+
+        CardController host = ctx.MountHostUnit;
+        if (host.Data == null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<CardFeatureData> required = c.GetActivationFeatures();
+        if (required != null && required.Count > 0 && host.HasAnyFeature(required))
+        {
+            return true;
+        }
+
+        if (c.featureId > 0 && host.HasFeatureId(c.featureId))
+        {
+            return true;
+        }
+
+        if (SourceGrantsFeatureToAlliesWhileLinked(ctx, c, required))
+        {
+            return true;
+        }
+
+        return (required == null || required.Count == 0) && c.featureId <= 0;
+    }
+
+    /// <summary>
+    /// 効果源ユニットがリンク中で、味方全体へその Feature を付与している。
+    /// 配備直後のランタイム付与より前でも、【リンク中】テキストどおりに判定する。
+    /// SourceUnitIsLinked は MountHost 優先のため、ここでは SourceCard を直接見る。
+    /// </summary>
+    private static bool SourceGrantsFeatureToAlliesWhileLinked(
+        EffectActivationContext ctx,
+        EffectActivationCondition c,
+        IReadOnlyList<CardFeatureData> required)
+    {
+        CardController source = ctx?.SourceCard;
+        if (source?.Data?.timedEffects == null || !source.Data.IsUnitLike())
+        {
+            return false;
+        }
+
+        if (!UnitLinkExtensions.HasValidLinkPilot(source.Data, source.MountedPilot))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < source.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = source.Data.timedEffects[i];
+            if (timed == null || !timed.IsDuringLinkFeatureGrantBlock())
+            {
+                continue;
+            }
+
+            IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+            for (int ei = 0; ei < resolved.Count; ei++)
+            {
+                EffectData effect = resolved[ei];
+                if (effect == null
+                    || effect.type != EffectType.GrantFeature
+                    || effect.value <= 0)
+                {
+                    continue;
+                }
+
+                if (c != null && c.featureId > 0 && effect.value == c.featureId)
+                {
+                    return true;
+                }
+
+                if (required == null)
+                {
+                    continue;
+                }
+
+                for (int ri = 0; ri < required.Count; ri++)
+                {
+                    if (required[ri] != null && required[ri].id == effect.value)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     private static int CountUnitsWithMatchingMountedPilot(IReadOnlyList<CardController> zone, EffectActivationCondition c)

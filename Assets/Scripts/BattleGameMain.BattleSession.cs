@@ -157,6 +157,7 @@ public partial class BattleGameMain
         copyCardController = null;
         pendingUnitAttackAttacker = null;
         pendingOnAttackEffectResolvedAttacker = null;
+        _destinedBattleForcedTargets.Clear();
         ClearEnemyAiObservedPlayerCardMemory();
         ClearObservedUnitWatches();
     }

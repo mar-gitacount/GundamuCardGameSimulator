@@ -1,0 +1,1366 @@
+[
+  {
+    "card": {
+      "id": "GD04-002",
+      "name": "Penelope (Flight Form)",
+      "type": "UNIT",
+      "features": "(Earth Federation)",
+      "link": "[Lane Aim]",
+      "effect": "During your turn, all your (Earth Federation) Units get AP+1.\n【Deploy】During this turn, when one of your (Earth Federation) Units destroys an enemy Unit with battle damage, choose 1 enemy Unit with 5 or less HP. Rest it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-002 Penelope (Flight Form).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-007",
+      "name": "Victory Gundam Hexa",
+      "type": "UNIT",
+      "features": "(League Militaire) (Victory Type)",
+      "link": "(League Militaire) Trait",
+      "effect": "【During Pair】【Attack】Deploy 1 [Parts]((League Militaire)･AP1･HP1･This Unit can't choose the enemy player as its attack target) Unit token."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-007 Victory Gundam Hexa.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-009",
+      "name": "Guncannon (108) & Guncannon (109)",
+      "type": "UNIT",
+      "features": "(Earth Federation) (White Base Team)",
+      "link": "[Kai Shiden] / [Hayato Kobayashi]",
+      "effect": "【When Linked】Choose 1 of your other (White Base Team) Units that is Lv.4 or higher. Set it as active."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-009 Guncannon (108) & Guncannon (109).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-013",
+      "name": "Core Fighter",
+      "type": "UNIT",
+      "features": "(League Militaire) (Victory Type)",
+      "link": "(League Militaire) Trait",
+      "effect": "While this Unit is rested, all your (League Militaire) Unit tokens gain <Blocker>.\n\n(Rest this Unit to change the attack target to it.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-013 Core Fighter.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-018",
+      "name": "Gundam Pharact",
+      "type": "UNIT",
+      "features": "(Academy)",
+      "link": "[Elan Ceres]",
+      "effect": "<Breach 5> (When this Unit's attack destroys an enemy Unit, deal the specified amount of damage to the first card in that opponent's shield area.)\n【Once per Turn】During your turn, when one of your other (Academy) Units receives damage from an enemy, place 1 EX Resource."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-018 Gundam Pharact.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-019",
+      "name": "GN Armor Type-D (Trans-Am)",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Lockon Stratos]",
+      "effect": "<Breach 3> (When this Unit's attack destroys an enemy Unit, deal the specified amount of damage to the first card in that opponent's shield area.)\n【Destroyed】Look at the top 3 cards of your deck. You may reveal 1 (CB) Unit card that is Lv.5 or lower among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-019 GN Armor Type-D (Trans-Am).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-020",
+      "name": "Gundam Lfrith Ur",
+      "type": "UNIT",
+      "features": "(Dawn of Fold) (Academy)",
+      "link": "[Sophie Pulone]",
+      "effect": "【Once per Turn】During your turn, when you play and activate a (Dawn of Fold) Command card using an EX Resource, draw 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-020 Gundam Lfrith Ur.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-021",
+      "name": "Gundam Lfrith Thorn",
+      "type": "UNIT",
+      "features": "(Dawn of Fold) (Academy)",
+      "link": "[Norea Du Noc]",
+      "effect": "<Breach 3> (When this Unit's attack destroys an enemy Unit, deal the specified amount of damage to the first card in that opponent's shield area.)\nDuring your turn, when you play and activate a (Dawn of Fold) Command card using an EX Resource, you may pair that card from your trash with one of your Units with \"Gundam Lfrith\" in its card name."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-021 Gundam Lfrith Thorn.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-022",
+      "name": "Kikeroga (MS Mode) (GQ)",
+      "type": "UNIT",
+      "features": "(Zeon)",
+      "link": "[Challia Bull]",
+      "effect": "All your Unit tokens gain <Breach 1>.\n\n(When this Unit's attack destroys an enemy Unit, deal the specified amount of damage to the first card in that opponent's shield area.)\n【During Link】All Units that are Lv.3 or lower other than Unit tokens are deployed rested."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-022 Kikeroga (MS Mode) (GQ).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-023",
+      "name": "Gundam Kyrios (Tail Booster)",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Allelujah Haptism] / [Hallelujah Haptism]",
+      "effect": "【Deploy】Choose 1 of your Units paired with a (Super Soldier) Pilot. During this turn, it may choose an active enemy Unit that is Lv.4 or lower as its attack target."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-023 Gundam Kyrios (Tail Booster).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-024",
+      "name": "Gundam Aerial Rebuild",
+      "type": "UNIT",
+      "features": "(Academy)",
+      "link": "[Suletta Mercury]",
+      "effect": "【Deploy】Look at the top 3 cards of your deck. You may reveal 1 (Academy) Unit card/Command card among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-024 Gundam Aerial Rebuild.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-025",
+      "name": "Gundvölva",
+      "type": "UNIT",
+      "features": "(Dawn of Fold) (Academy)",
+      "link": "-",
+      "effect": "【Destroyed】During your turn, if you have another (Dawn of Fold) Unit in play, place 1 EX Resource."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-025 Gundvölva.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-028",
+      "name": "Zakrello",
+      "type": "UNIT",
+      "features": "(Zeon)",
+      "link": "-",
+      "effect": "【Attack】Choose 1 active enemy Unit. It gains <Blocker> during this turn.\n\n(Rest this Unit to change the attack target to it.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-028 Zakrello.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-029",
+      "name": "Gundam Dynames (GN Full Shield)",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Lockon Stratos]",
+      "effect": "【Once per Turn】If you have a (CB) Pilot in play, when this Unit receives damage from an enemy, reduce it by 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-029 Gundam Dynames (GN Full Shield).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-030",
+      "name": "Chuchu's Demi Trainer",
+      "type": "UNIT",
+      "features": "(Academy)",
+      "link": "(Academy) Trait",
+      "effect": "【Attack】Choose 1 of your other (Academy) Units. During this turn, it may choose an active enemy Unit that is Lv.3 or lower as its attack target."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-030 Chuchu's Demi Trainer.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-033",
+      "name": "Neo Zeong",
+      "type": "UNIT",
+      "features": "(Neo Zeon)",
+      "link": "[Full Frontal]",
+      "effect": "When this Unit or one of your (Neo Zeon) Units is deployed, choose 1 enemy Unit. Deal 3 damage to it.\n【During Link】All your Units gain (Neo Zeon)."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-033 Neo Zeong.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-034",
+      "name": "Gundam Kyrios",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Allelujah Haptism] / [Hallelujah Haptism]",
+      "effect": "<First Strike> (While this Unit is attacking, it deals damage before the enemy Unit.)\n【During Link】This Unit gets AP+2 for each of your rested (CB) Units."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-034 Gundam Kyrios.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-035",
+      "name": "Ξ Gundam",
+      "type": "UNIT",
+      "features": "(Mafty)",
+      "link": "[Hathaway Noa]",
+      "effect": "【Deploy】Choose 1 of your (Mafty) Units. When it destroys an enemy Unit with battle damage during this turn, if you have 3 or less cards in your hand, draw 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-035 Ξ Gundam.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-036",
+      "name": "Gundam Throne Eins",
+      "type": "UNIT",
+      "features": "(CB) (Trinity)",
+      "link": "(Trinity) Trait",
+      "effect": "【Deploy】You may choose 1 to 2 of your other active (CB) Units. Rest them. If you do, deal damage equal to the number of Units rested with this effect to all enemy Units that are Lv.6 or lower."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-036 Gundam Throne Eins.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-037",
+      "name": "Gundam Kyrios (Trans-Am)",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Allelujah Haptism] / [Hallelujah Haptism]",
+      "effect": "While you have a red (Super Soldier) Pilot in play, this Unit gains <First Strike>.\n\n(While this Unit is attacking, it deals damage before the enemy Unit.)\nWhile you have a green (Super Soldier) Pilot in play, this Unit gains <Breach 3>.\n\n(When this Unit's attack destroys an enemy Unit, deal the specified amount of damage to the first card in that opponent's shield area.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-037 Gundam Kyrios (Trans-Am).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-038",
+      "name": "Gundam Exia",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Setsuna F. Seiei]",
+      "effect": "【Deploy】If 2 or more enemy Units are in play, choose 1 enemy Unit that is Lv.2 or lower. Deal 2 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-038 Gundam Exia.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-039",
+      "name": "Rozen Zulu",
+      "type": "UNIT",
+      "features": "(Neo Zeon)",
+      "link": "[Angelo Sauper]",
+      "effect": "If there are 8 or more (Neo Zeon) cards in your trash, this card in your hand gets cost -4.\n【Deploy】Choose 1 enemy Unit. Deal 1 damage to it. If it has <Repair>, deal 3 damage instead."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-039 Rozen Zulu.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-041",
+      "name": "Gundam Throne Drei",
+      "type": "UNIT",
+      "features": "(CB) (Trinity)",
+      "link": "(Trinity) Trait",
+      "effect": "【Once per Turn】When this Unit is rested by an effect, set it as active."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-041 Gundam Throne Drei.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-042",
+      "name": "Psycho Gundam (GQ)",
+      "type": "UNIT",
+      "features": "(Earth Federation)",
+      "link": "[Deux Murasame]",
+      "effect": "【During Link】【Once per Turn】When damage from one of your Units paired with a (Cyber-Newtype) Pilot destroys an enemy shield area card, choose 1 enemy Unit with 5 or less AP. Deal 2 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-042 Psycho Gundam (GQ).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-043",
+      "name": "Zssa (Sleeves)",
+      "type": "UNIT",
+      "features": "(Neo Zeon)",
+      "link": "-",
+      "effect": "【Deploy】Choose 1 enemy Base. Deal 1 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-043 Zssa (Sleeves).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-044",
+      "name": "Gadeel",
+      "type": "UNIT",
+      "features": "(New UNE)",
+      "link": "-",
+      "effect": "【Attack】If you are attacking a damaged enemy Unit, this Unit gains <Breach 3> during this battle.\n\n(When this Unit's attack destroys an enemy Unit, deal the specified amount of damage to the first card in that opponent's shield area.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-044 Gadeel.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-045",
+      "name": "Gundam Throne Zwei",
+      "type": "UNIT",
+      "features": "(CB) (Trinity)",
+      "link": "(Trinity) Trait / [Ali al-Saachez]",
+      "effect": "【When Linked】Choose 1 of your (CB) Units. During this turn, it may choose a damaged active enemy Unit as its attack target."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-045 Gundam Throne Zwei.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-046",
+      "name": "Gundam Dynames",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Lockon Stratos]",
+      "effect": "【Deploy】You may rest this Unit. If you do, choose 1 enemy Unit that is Lv.3 or lower. Deal 2 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-046 Gundam Dynames.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-049",
+      "name": "Gundam DX",
+      "type": "UNIT",
+      "features": "(Vulture)",
+      "link": "[Garrod Ran]",
+      "effect": "<Suppression> (Damage to Shields by an attack is dealt to the first 2 cards simultaneously.)\n【During Pair】【Attack】If you are attacking the enemy player, you may choose 7 (Vulture) cards from your trash. Exile them from the game. If you do, choose 1 enemy Unit/Base that is Lv.8 or lower. Destroy it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-049 Gundam DX.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-051",
+      "name": "Gundam Airmaster Burst",
+      "type": "UNIT",
+      "features": "(Vulture)",
+      "link": "[Witz Sou]",
+      "effect": "【During Pair･(Vulture) Pilot】If there are 7 or more cards in your trash, this Unit may choose an active enemy Unit with a keyword effect as its attack target."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-051 Gundam Airmaster Burst.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-052",
+      "name": "Gundam Leopard Destroy",
+      "type": "UNIT",
+      "features": "(Vulture)",
+      "link": "(Vulture) Trait",
+      "effect": "【During Pair】【Attack】You may choose 1 enemy Unit. Deal 2 damage to it and this Unit."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-052 Gundam Leopard Destroy.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-053",
+      "name": "Rey's Blaze Zaku Phantom",
+      "type": "UNIT",
+      "features": "(ZAFT) (Minerva Squad)",
+      "link": "(Minerva Squad) Trait",
+      "effect": "【During Link】【Once per Turn】When this Unit receives damage from an enemy, reduce it by 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-053 Rey's Blaze Zaku Phantom.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-054",
+      "name": "Gundam Virtue (Trans-Am)",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Tieria Erde]",
+      "effect": "When this Unit deals battle damage to an enemy Unit, destroy that enemy Unit."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-054 Gundam Virtue (Trans-Am).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-056",
+      "name": "Sword Impulse Gundam",
+      "type": "UNIT",
+      "features": "(ZAFT) (Minerva Squad)",
+      "link": "[Shinn Asuka] / [Lunamaria Hawke]",
+      "effect": "【Deploy】Deal 1 damage to this Unit. If you do, choose 1 enemy Unit with 3 or less AP. Rest it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-056 Sword Impulse Gundam.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-057",
+      "name": "Gundam Nadleeh",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Tieria Erde]",
+      "effect": "【Deploy】Choose 1 enemy Unit that is Lv.6 or lower. During this turn, reduce its AP by an amount equal to the number of Unit cards with \"Gundam Virtue\" in their card names in your trash."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-057 Gundam Nadleeh.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-058",
+      "name": "Jamil's Gundam X",
+      "type": "UNIT",
+      "features": "(Old UNE)",
+      "link": "-",
+      "effect": "【During Pair･(Vulture) Pilot】【Destroyed】If it is your turn, return this Unit's paired Pilot to its owner's hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-058 Jamil's Gundam X.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-060",
+      "name": "Esperansa",
+      "type": "UNIT",
+      "features": "(Vulture)",
+      "link": "[Ennil El]",
+      "effect": "【Deploy】If you deploy this Unit from your trash, draw 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-060 Esperansa.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-061",
+      "name": "G-Falcon",
+      "type": "UNIT",
+      "features": "(Vulture)",
+      "link": "[Pala Sys]",
+      "effect": "<Blocker> (Rest this Unit to change the attack target to it.)\nThis Unit can't attack while there are 6 or less cards in your trash."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-061 G-Falcon.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-063",
+      "name": "GN Armor Type-E",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Setsuna F. Seiei]",
+      "effect": "【Deploy】Choose 1 enemy Unit that is Lv.1 or lower or has 1 or less AP. Destroy it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-063 GN Armor Type-E.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-066",
+      "name": "Unicorn Gundam (Awakened)",
+      "type": "UNIT",
+      "features": "(Civilian)",
+      "link": "[Banagher Links]",
+      "effect": "<Suppression> (Damage to Shields by an attack is dealt to the first 2 cards simultaneously.)\nWhen you activate a Command's 【Main】/【Action】 effect, choose 1 enemy Unit. It gets AP-2 during this turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-066 Unicorn Gundam (Awakened).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-070",
+      "name": "Al-Saachez's AEU Enact Custom Moralia Development Experiment Type",
+      "type": "UNIT",
+      "features": "(Superpower Bloc)",
+      "link": "[Ali al-Saachez]",
+      "effect": "【Deploy】You may pair 1 Pilot card with \"Ali al-Saachez\" in its card name from your hand with this Unit."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-070 Al-Saachez's AEU Enact Custom Moralia Development Experiment Type.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-071",
+      "name": "Graham's Union Flag Custom Ⅱ (GN Flag)",
+      "type": "UNIT",
+      "features": "(UN)",
+      "link": "[Graham Aker]",
+      "effect": "【Burst】If an enemy (CB) Unit is in play, add this card to your hand.\n【Activate･Main】Choose 1 (Superpower Bloc) card and 1 (UN) card from your trash. Exile them from the game. If you do, set this Unit as active. It can't attack during this turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-071 Graham's Union Flag Custom Ⅱ (GN Flag).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-072",
+      "name": "Unicorn Gundam 02 Banshee Norn (Unicorn Mode)",
+      "type": "UNIT",
+      "features": "(Earth Federation)",
+      "link": "[Riddhe Marcenas]",
+      "effect": "【When Linked】Choose 1 enemy Unit with 3 or less HP. Return it to its owner's hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-072 Unicorn Gundam 02 Banshee Norn (Unicorn Mode).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-073",
+      "name": "∀ Gundam",
+      "type": "UNIT",
+      "features": "(Militia)",
+      "link": "(Militia) Trait / (Moonrace) Trait",
+      "effect": "【Activate･Main】【Once per Turn】①：This Unit gets AP+2 during this turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-073 ∀ Gundam.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-074",
+      "name": "Kapool",
+      "type": "UNIT",
+      "features": "(Militia)",
+      "link": "(Militia) Trait",
+      "effect": "【Attack】You may pay ①. If you do, draw 1. Then, discard 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-074 Kapool.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-075",
+      "name": "GN-X",
+      "type": "UNIT",
+      "features": "(UN)",
+      "link": "(UN) Trait",
+      "effect": "Reduce the cost of this card in your hand by an amount equal to the number of (UN)/(Superpower Bloc) Command cards in your trash."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-075 GN-X.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-080",
+      "name": "Alvatore",
+      "type": "UNIT",
+      "features": "(UN)",
+      "link": "[Alejandro Corner]",
+      "effect": "【Destroyed】If you have another (UN)/(Superpower Bloc) Unit in play, deploy 1 rested [Alvaaron]((UN)･AP4･HP1) Unit token."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-080 Alvatore.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-082",
+      "name": "Rosamia Badam",
+      "type": "PILOT",
+      "features": "(Titans) (Cyber-Newtype)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【When Linked】Choose 1 rested Unit. Deal 1 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-082 Rosamia Badam.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-083",
+      "name": "Marbet Fingerhat",
+      "type": "PILOT",
+      "features": "(League Militaire)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\nAll your (League Militaire) Unit tokens get AP+1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-083 Marbet Fingerhat.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-084",
+      "name": "Sleggar Law",
+      "type": "PILOT",
+      "features": "(Earth Federation) (White Base Team)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【Attack】Choose 1 of your (White Base Team) Units. It gets AP+1 during this turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-084 Sleggar Law.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-085",
+      "name": "Suletta Mercury",
+      "type": "PILOT",
+      "features": "(Academy)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【During Link】【Once per Turn】When you play and activate an (Academy) Command card using an EX Resource, if you have no remaining EX Resources, place 1 rested EX Resource."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-085 Suletta Mercury.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-086",
+      "name": "Garma Zabi",
+      "type": "PILOT",
+      "features": "(Zeon)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【During Link】【Destroyed】If you have no EX Resources, place 1 EX Resource."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-086 Garma Zabi.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-087",
+      "name": "Elan Ceres (Enhanced Person Number 5)",
+      "type": "PILOT",
+      "features": "(Academy)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【During Link】【Attack】You may choose 1 of your (Academy) Units. During this battle, battle damage this Unit would receive is dealt to that Unit instead."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-087 Elan Ceres (Enhanced Person Number 5).asset"
+  },
+  {
+    "card": {
+      "id": "GD04-088",
+      "name": "Tokwan",
+      "type": "PILOT",
+      "features": "(Zeon)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\nWhen this Unit is blocked by an enemy Unit that is Lv.4 or lower, it can't receive battle damage during this battle."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-088 Tokwan.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-089",
+      "name": "Nena Trinity",
+      "type": "PILOT",
+      "features": "(CB) (Trinity)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【Activate･Main】<Support 2> (Rest this Unit. 1 other friendly Unit gets AP+(specified amount) during this turn.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-089 Nena Trinity.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-090",
+      "name": "Hallelujah Haptism",
+      "type": "PILOT",
+      "features": "(CB) (Super Soldier)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【During Link】【Once per Turn】During your turn, when this Unit destroys an enemy Unit with battle damage, look at the top card of your deck. If it is a (CB) card, you may reveal it and add it to your hand. Return any remaining card to the bottom of your deck."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-090 Hallelujah Haptism.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-091",
+      "name": "Deux Murasame",
+      "type": "PILOT",
+      "features": "(Earth Federation) (Cyber-Newtype)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【Destroyed】Choose 1 undamaged enemy Unit. Deal 1 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-091 Deux Murasame.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-092",
+      "name": "Michael Trinity",
+      "type": "PILOT",
+      "features": "(CB) (Trinity)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【When Linked】Choose 1 damaged enemy Unit. Deal 1 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-092 Michael Trinity.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-093",
+      "name": "Rey Za Burrel",
+      "type": "PILOT",
+      "features": "(ZAFT) (Minerva Squad)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【When Linked】Choose 1 of your (ZAFT) Link Units. During this turn, reduce the next damage it receives by 2."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-093 Rey Za Burrel.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-094",
+      "name": "Pala Sys",
+      "type": "PILOT",
+      "features": "(Satyricon) (Vulture)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【When Linked】Choose 1 purple Unit card with <Suppression> from your trash. Add it to your hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-094 Pala Sys.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-095",
+      "name": "Lunamaria Hawke",
+      "type": "PILOT",
+      "features": "(ZAFT) (Minerva Squad) (Coordinator)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【When Linked】Choose 1 of your (Minerva Squad) Units. During this turn, battle damage it would receive is dealt to this Unit instead."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-095 Lunamaria Hawke.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-096",
+      "name": "Ennil El",
+      "type": "PILOT",
+      "features": "(Vulture)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【During Link】When this Unit deals battle damage to an enemy Unit that is Lv.5 or lower, destroy that enemy Unit."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-096 Ennil El.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-099",
+      "name": "Ali al-Saachez",
+      "type": "PILOT",
+      "features": "(Superpower Bloc) (UN)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【During Link】【Attack】You may choose 1 enemy Pilot. Return it to its owner's hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-099 Ali al-Saachez.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-100",
+      "name": "Sochie Heim",
+      "type": "PILOT",
+      "features": "(Militia)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【Once per Turn】When you pay ① or more cost for one of your Units' effects, you may increase this Unit's AP during this turn by an amount equal to the cost paid."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-100 Sochie Heim.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-103",
+      "name": "Spiritual Support",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Main】Choose 1 of your Units. It gains <Repair 2> during this turn.\n\n(At the end of your turn, this Unit recovers the specified number of HP.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-103 Spiritual Support.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-104",
+      "name": "Shrike Team's Bulwark",
+      "type": "COMMAND",
+      "features": "(League Militaire) (Shrike Team)",
+      "link": "-",
+      "effect": "【Main】/【Action】Choose 1 to 2 enemy Units that are Lv.2 or lower. Rest them.\n【Pilot】[Junko Jenko]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-104 Shrike Team's Bulwark.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-105",
+      "name": "Encounter",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Main】Look at the top 5 cards of your deck. You may reveal 1 Pilot card among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-105 Encounter.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-106",
+      "name": "Indiscriminate Violence",
+      "type": "COMMAND",
+      "features": "(Academy) (Dawn of Fold)",
+      "link": "-",
+      "effect": "【Main】Choose 1 friendly (Academy) Unit. During this turn, it may choose an active enemy Unit with 5 or less AP as its attack target. If you use an EX Resource to play this card, choose 1 to 2 friendly (Academy) Units instead.\n【Pilot】[Norea Du Noc]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-106 Indiscriminate Violence.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-107",
+      "name": "Destined Battle",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【Action】Choose 1 of your rested Units. During this turn, all enemy Units must choose that Unit as their attack target when attacking."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-107 Destined Battle.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-108",
+      "name": "Witches from Earth",
+      "type": "COMMAND",
+      "features": "(Academy) (Dawn of Fold)",
+      "link": "-",
+      "effect": "【Main】/【Action】Choose 1 friendly (Academy) Unit. During this turn, reduce the next damage it receives by 2. If you use an EX Resource to play this card, reduce by 4 instead.\n【Pilot】[Sophie Pulone]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-108 Witches from Earth.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-111",
+      "name": "Trinity",
+      "type": "COMMAND",
+      "features": "(CB) (Trinity)",
+      "link": "-",
+      "effect": "【Main】/【Action】Choose 1 to 3 of your (CB) Units. They get AP+2 during this turn.\n【Pilot】[Johann Trinity]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-111 Trinity.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-112",
+      "name": "Inspector",
+      "type": "COMMAND",
+      "features": "(Earth Federation) (Cyber-Newtype)",
+      "link": "-",
+      "effect": "【Main】Deal 1 damage to all Units that are Lv.2 or lower.\n【Pilot】[Gates Capa]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-112 Inspector.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-113",
+      "name": "Damage Control",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Burst】Choose 1 enemy Unit. It gets AP-2 during this turn.\n【Action】Choose 1 of your Units. During this battle, reduce battle damage it receives by 3."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-113 Damage Control.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-114",
+      "name": "Reformationist",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Burst】Choose 1 Unit card with \"Trans-Am\" in its card name from your trash. Add it to your hand.\n【Main】/【Action】Choose 1 of your Units and 1 enemy Unit. Deal 1 damage to them."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-114 Reformationist.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-115",
+      "name": "Backup",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Burst】Choose 1 enemy Unit. Deal 1 damage to it.\n【Main】Choose 1 of your Units. When it deals battle damage to an enemy Unit that is Lv.5 or lower during this turn, destroy that enemy Unit."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-115 Backup.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-116",
+      "name": "Reliable Big Brother",
+      "type": "COMMAND",
+      "features": "(ZAFT) (Minerva Squad) (Coordinator)",
+      "link": "-",
+      "effect": "【Main】Place the top 2 cards of your deck into your trash. If you do, choose 1 enemy Unit with 4 or less AP. Deal an amount of damage equal to the number of (Minerva Squad) cards placed with this effect to that enemy Unit.\n【Pilot】[Heine Westenfluss]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-116 Reliable Big Brother.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-118",
+      "name": "World Distortion",
+      "type": "COMMAND",
+      "features": "(UN)",
+      "link": "-",
+      "effect": "【Main】/【Action】If 2 or more friendly (UN) Units are in play, choose 1 enemy Unit with 5 or less HP. Return it to its owner's hand.\n【Pilot】[Alejandro Corner]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-118 World Distortion.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-119",
+      "name": "Fighting Alone",
+      "type": "COMMAND",
+      "features": "(Civilian)",
+      "link": "-",
+      "effect": "【Main】/【Action】Choose 1 friendly Unit paired with a (Newtype) Pilot. It can't receive effect damage from enemy Units during this turn.\n【Pilot】[Gael Chan]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-119 Fighting Alone.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-120",
+      "name": "Machine Doll Squad",
+      "type": "COMMAND",
+      "features": "(Militia)",
+      "link": "-",
+      "effect": "【Main】/【Action】Choose 1 friendly (Militia)/(Dianna Counter) Unit. It gets AP+2 during this turn.\n【Pilot】[Miashei Kune]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-120 Machine Doll Squad.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-122",
+      "name": "Jaburo",
+      "type": "BASE",
+      "features": "(Earth Federation) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\n【Activate･Main】【Once per Turn】Rest 1 of your (Earth Federation) Units：Choose 1 enemy Unit that is Lv.3 or lower. Rest it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-122 Jaburo.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-123",
+      "name": "A Baoa Qu",
+      "type": "BASE",
+      "features": "(Zeon) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\nWhile you have a rested (Zeon) Unit in play, this Base can't receive battle damage from enemy Units that are Lv.4 or lower."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-123 A Baoa Qu.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-124",
+      "name": "9th Tactical Testing Sector",
+      "type": "BASE",
+      "features": "(Academy) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\nWhen you place an EX Resource, choose 1 friendly (Academy) Unit. It gets AP+2 during this turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-124 9th Tactical Testing Sector.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-125",
+      "name": "Trinity Warship",
+      "type": "BASE",
+      "features": "(CB) (Warship)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\n【Activate･Main】【Once per Turn】①, rest 1 friendly (CB) Unit：Choose 1 enemy Unit that is Lv.5 or lower. Deal 1 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-125 Trinity Warship.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-126",
+      "name": "Izuma Colony",
+      "type": "BASE",
+      "features": "(Clan) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\nWhen this Base receives battle damage from an enemy Unit with 3 or less AP, deal 1 damage to that Unit."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-126 Izuma Colony.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-127",
+      "name": "Freeden Ⅱ",
+      "type": "BASE",
+      "features": "(Vulture) (Warship)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand. Then, if there are 7 or more (Vulture) cards in your trash, choose 1 enemy Unit with 2 or less AP. Destroy it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-127 Freeden Ⅱ.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-128",
+      "name": "Armory One",
+      "type": "BASE",
+      "features": "(ZAFT) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\n【Destroyed】All players draw 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-128 Armory One.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-129",
+      "name": "Willgem",
+      "type": "BASE",
+      "features": "(Militia) (Warship)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand. Then, deal 3 damage to this Base.\n\n【Once per Turn】During your turn, when you pay ① or more for a friendly Unit's effect, this Base recovers 2 HP."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-129 Willgem.asset"
+  },
+  {
+    "card": {
+      "id": "GD04-130",
+      "name": "Industrial 7",
+      "type": "BASE",
+      "features": "(Civilian) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\n【Activate･Main】【Once per Turn】Exile 1 Command card from your trash：Choose 1 enemy Unit. It gets AP-1 during this turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\GD04-130 Industrial 7.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-012",
+      "name": "Forbidden Gundam",
+      "type": "UNIT",
+      "features": "(Earth Alliance)",
+      "link": "(Biological CPU) Trait",
+      "effect": "【When Linked】Choose 1 rested enemy Unit that is Lv.3 or lower. Return it to its owner's hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\154Forbidden Gundam.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-021",
+      "name": "Gundam AGE-2 Double Bullet",
+      "type": "UNIT",
+      "features": "(Earth Federation) (AGE System)",
+      "link": "[Asemu Asuno]",
+      "effect": "【Activate･Action】【Once per Turn】①：This Unit gets AP+4 during this battle.\n【Once per Turn】When this Unit receives enemy damage, if you have an (Earth Federation) Pilot in play, reduce it by 2."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\166Gundam AGE-2 Double Bullet.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-022",
+      "name": "Gundam Schwarzette",
+      "type": "UNIT",
+      "features": "(Academy)",
+      "link": "(Academy) Trait",
+      "effect": "<Breach 3> (During your turn, when this Unit destroys an enemy Unit with battle damage, deal the specified amount of damage to the first card in that opponent's shield area.)\n【Activate･Action】Exile 2 Command cards in your trash from the game：During this battle, when this Unit receives enemy damage, reduce it by 2."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\167Gundam Schwarzette.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-024",
+      "name": "Gundam AGE-2 Normal (SP Ver.)",
+      "type": "UNIT",
+      "features": "(Earth Federation) (AGE System)",
+      "link": "[Asemu Asuno]",
+      "effect": "【Destroyed】Choose 1 green (Earth Federation) Pilot card from your trash. Add it to your hand. If you do, discard 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\168Gundam AGE-2 Normal (SP Ver.).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-025",
+      "name": "Demi Barding",
+      "type": "UNIT",
+      "features": "(Academy)",
+      "link": "[Chuatury Panlunch]",
+      "effect": "【Deploy】Look at the top 3 cards of your deck. You may reveal 1 Command card among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\169Demi Barding.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-030",
+      "name": "Michaelis",
+      "type": "UNIT",
+      "features": "(Academy)",
+      "link": "[Shaddiq Zenelli]",
+      "effect": "On the turn this Unit is deployed, it may choose a rested enemy Unit as its attack target and attack it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\170Michaelis.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-038",
+      "name": "Gundam Throne Eins (GN High Mega Launcher)",
+      "type": "UNIT",
+      "features": "(CB) (Trinity)",
+      "link": "(Trinity) Trait",
+      "effect": "【During Link】This Unit gains <Suppression>.\n\n(Damage to Shields by an attack is dealt to the first 2 cards simultaneously.)\n【Activate･Main】【Once per Turn】Rest 3 of your (CB) Units：Choose 1 enemy Unit. Deal 4 damage to it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\178Gundam Throne Eins (GN High Mega Launcher).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-039",
+      "name": "Chaos Gundam",
+      "type": "UNIT",
+      "features": "(Earth Alliance) (Phantom Pain)",
+      "link": "[Sting Oakley]",
+      "effect": "【Attack】Choose 1 of your (Phantom Pain) Linked Units. It gains <High-Maneuver> during this turn.\n\n(This Unit can't be blocked.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\179Chaos Gundam.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-040",
+      "name": "Abyss Gundam",
+      "type": "UNIT",
+      "features": "(Earth Alliance) (Phantom Pain)",
+      "link": "[Auel Neider]",
+      "effect": "【Activate･Main】<Support 2> (Rest this Unit. 1 other friendly Unit gets AP+(specified amount) during this turn.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\180Abyss Gundam.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-041",
+      "name": "Gaia Gundam (MA Mode)",
+      "type": "UNIT",
+      "features": "(Earth Alliance) (Phantom Pain)",
+      "link": "[Stellar Loussier]",
+      "effect": "During a turn where your opponent has discarded due to one of your effects, this card in your hand gets cost -2."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\181Gaia Gundam (MA Mode).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-045",
+      "name": "Chaos Gundam (MA Mode)",
+      "type": "UNIT",
+      "features": "(Earth Alliance) (Phantom Pain)",
+      "link": "[Sting Oakley]",
+      "effect": "<Breach 3> (During your turn, when this Unit destroys an enemy Unit with battle damage, deal the specified amount of damage to the first card in that opponent's shield area.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\182Chaos Gundam (MA Mode).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-046",
+      "name": "Abyss Gundam (MA Mode)",
+      "type": "UNIT",
+      "features": "(Earth Alliance) (Phantom Pain)",
+      "link": "[Auel Neider]",
+      "effect": "【When Paired･(Phantom Pain) Pilot】Choose 1 enemy player with 4 or more cards in their hand. They discard 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\183Abyss Gundam (MA Mode).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-048",
+      "name": "Gundam Kyrios (Flight Mode)",
+      "type": "UNIT",
+      "features": "(CB) (GN Drive)",
+      "link": "[Allelujah Haptism] / [Hallelujah Haptism]",
+      "effect": "On the turn this Unit is deployed, it may choose a rested enemy Unit as its attack target and attack it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\184Gundam Kyrios (Flight Mode).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-051",
+      "name": "Gundam Barbatos Lupus Rex",
+      "type": "UNIT",
+      "features": "(Tekkadan) (Gundam Frame)",
+      "link": "[Mikazuki Augus]",
+      "effect": "Increase this Unit's AP by an amount equal to the amount of damage it has received.\nAt the end of your turn, you may choose 1 of your (Tekkadan) Units. Deal 1 damage to it. Set it as active."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\188Gundam Barbatos Lupus Rex.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-070",
+      "name": "Tallgeese Ⅲ",
+      "type": "UNIT",
+      "features": "(Preventer)",
+      "link": "[Zechs Merquise]",
+      "effect": "【Once per Turn】During your turn, when this Unit destroys an enemy Unit with battle damage, choose 1 of your rested (Preventer)/(G Team) Link Units. Set it as active. It can't attack during this turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\198Tallgeese.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-073",
+      "name": "Altron Gundam (EW)",
+      "type": "UNIT",
+      "features": "(G Team) (Mariemaia Army)",
+      "link": "[Chang Wufei]",
+      "effect": "【Deploy】Choose 1 rested enemy Unit. It won't be set as active during the start phase of your opponent's next turn."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\200Altron Gundam (EW).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-074",
+      "name": "Noin's Taurus",
+      "type": "UNIT",
+      "features": "(Preventer)",
+      "link": "(Preventer) Trait / [Lucrezia Noin]",
+      "effect": "【Destroyed】Draw 1. Then, discard 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\201Noin's Taurus.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-078",
+      "name": "Gundam Deathscythe Hell (EW)",
+      "type": "UNIT",
+      "features": "(G Team)",
+      "link": "[Duo Maxwell]",
+      "effect": "On the turn this Unit is deployed, it may choose a rested enemy Unit as its attack target and attack it."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\203Gundam Deathscythe Hell (EW).asset"
+  },
+  {
+    "card": {
+      "id": "GD05-083",
+      "name": "Cagalli Yula Athha",
+      "type": "PILOT",
+      "features": "(Orb)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【When Paired】Choose 1 enemy Unit with 1 HP. Return it to its owner's hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\156Cagalli Yula Athha.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-084",
+      "name": "Odelo Henrik",
+      "type": "PILOT",
+      "features": "(League Militaire)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\nWhen one of your (League Militaire) Unit tokens receives enemy effect damage, reduce it by 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\157Odelo Henrik.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-087",
+      "name": "Lauda Neill",
+      "type": "PILOT",
+      "features": "(Academy)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\nWhile this Unit is (Academy), it gains <High-Maneuver>.\n\n(This Unit can't be blocked.)"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\163Lauda Neill.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-090",
+      "name": "Stellar Loussier",
+      "type": "PILOT",
+      "features": "(Earth Alliance) (Phantom Pain) (Biological CPU)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【Destroyed】Look at the top card of your deck. If it is a (Phantom Pain) card, you may reveal it and add it to your hand. Return any remaining card to the bottom of your deck."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\185Stellar Loussier.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-096",
+      "name": "Chad Chadan",
+      "type": "PILOT",
+      "features": "(Tekkadan) (Alaya-Vijnana)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\n【Attack】You may deal 1 damage to this Unit. If you do, choose 1 of your other (Tekkadan) Units. It recovers 1 HP."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\195Chad Chadan.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-099",
+      "name": "Trowa Barton",
+      "type": "PILOT",
+      "features": "(G Team) (Operation Meteor)",
+      "link": "-",
+      "effect": "【Burst】Add this card to your hand.\nDuring your turn, when this Unit destroys an enemy Unit with battle damage, draw 1. Then, discard 1."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\207Trowa Barton.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-102",
+      "name": "Wings of Light",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Action】When playing this card, choose 1 of the following effects and activate it:\n\n■Choose 1 enemy Unit with 5 or less HP. Return it to its owner's hand.\n\n■Choose 1 Unit. It recovers 3 HP."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\158Wings of Light.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-103",
+      "name": "Not with Scattershot!",
+      "type": "COMMAND",
+      "features": "(Titans)",
+      "link": "-",
+      "effect": "【Main】/【Action】Choose 1 friendly Unit. It recovers 1 HP and gets AP+2 during this turn.\n【Pilot】[Buran Blutarch]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\159Not with Scattershot!.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-104",
+      "name": "At the Risk of One's Life",
+      "type": "COMMAND",
+      "features": "(League Militaire) (Shrike Team)",
+      "link": "-",
+      "effect": "【Action】Choose 1 friendly (Shrike Team) Unit. It gains the following effect during this turn:\n\n■【During Link】【Destroyed】Choose 1 friendly (League Militaire) Unit. Set it as active.\n【Pilot】[Helen Jackson]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\160At the Risk of One's Life.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-105",
+      "name": "Exclusively Defense-Oriented Policy",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Burst】Activate this card's 【Main】.\n【Main】/【Action】Choose 1 enemy Unit that is Lv.3 or lower. Return it to its owner's hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\161Exclusively Defense-Oriented Policy.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-106",
+      "name": "Mutual Attraction",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Main】When playing this card, choose 1 of the following effects and activate it:\n\n■Place 1 rested Resource.\n\n■Choose 1 Pilot card that is Lv.5 or higher from your trash. Add it to your hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\109Mutual Attraction.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-107",
+      "name": "Interwoven Blessings",
+      "type": "COMMAND",
+      "features": "-",
+      "link": "-",
+      "effect": "【Burst】Place 1 EX Resource.\n【Main】Choose 1 enemy player. Destroy the first 2 cards in that player's shield area."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\172Interwoven Blessings.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-108",
+      "name": "Overcoming Hardships",
+      "type": "COMMAND",
+      "features": "(Academy)",
+      "link": "-",
+      "effect": "【Action】Choose 1 friendly rested (Academy) Unit. Change a battling enemy Unit's attack target to it.\n【Pilot】[Guel Jeturk]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\173Overcoming Hardships.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-109",
+      "name": "Felsi's Plea",
+      "type": "COMMAND",
+      "features": "(Academy)",
+      "link": "-",
+      "effect": "【Action】Choose 1 friendly (Academy) Unit. It recovers 2 HP. Then, if it is paired with a Pilot that is Lv.3 or lower, draw 1.\n【Pilot】[Felsi Rollo]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\174Felsi's Plea.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-117",
+      "name": "Become a Shield",
+      "type": "COMMAND",
+      "features": "(Tekkadan) (Alaya-Vijnana)",
+      "link": "-",
+      "effect": "【Main】/【Action】Choose 1 of your Units and 1 enemy Unit. Deal 1 damage to them.\n【Pilot】[Ride Mass]"
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\196Become a Shield.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-124",
+      "name": "White Ark",
+      "type": "BASE",
+      "features": "(League Militaire) (Warship)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\nDuring your turn, when you would rest a Unit with a friendly (League Militaire) Unit's effect, you may rest this Base instead."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\165White Ark.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-126",
+      "name": "Quiet Zero",
+      "type": "BASE",
+      "features": "(Quiet Zero) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\n【Activate･Main】【Once per Turn】②：If you have a Unit with \"Gundam Aerial\" in its card name that is Lv.5 or higher in play, deploy 1 [Gundnode]((Quiet Zero)･AP2･HP2･<Breach 1>) Unit token."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\175Quiet Zero.asset"
+  },
+  {
+    "card": {
+      "id": "GD05-130",
+      "name": "Presidential Office",
+      "type": "BASE",
+      "features": "(Earth Sphere Unified Nation) (Stronghold)",
+      "link": "-",
+      "effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n\n【Destroyed】You may exile this card in your trash from the game. If you do, you may deploy 1 Base card with \"Presidential Office\" in its card name from your hand."
+    },
+    "path": "d:\\game\\My project\\Assets\\Resources\\Data\\Cards\\209Presidential Office.asset"
+  }
+]

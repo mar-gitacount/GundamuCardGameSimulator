@@ -21,8 +21,7 @@ MonoBehaviour:
   hp: 1
   imageName: {fileID: 0}
   image: {fileID: 0}
-  imageAddress: Data/Images/GD04-070_Al-Saachez's AEU Enact Custom Moralia Development
-    Experiment Type
+  imageAddress: "Data/Images/GD04-070_Al-Saachez's AEU Enact Custom Moralia Development Experiment Type"
   version: 4
   sourceType: 1
   productLine: 1
@@ -35,7 +34,15 @@ MonoBehaviour:
   type: 0
   battleZones: 3
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 0
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: MountAliPilotFromHand_Optional
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 09da38c0800e41acb3468a347c785209, type: 2}
   pilotIds: []
@@ -54,7 +61,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

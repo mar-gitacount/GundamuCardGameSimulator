@@ -32,7 +32,7 @@ MonoBehaviour:
   filterType: 0
   color: 5
   type: 5
-  battleZones: 0
+  battleZones: 3
   attackFlg: 0
   timedEffects: []
   features:

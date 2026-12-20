@@ -121,6 +121,12 @@ public class OnlineBattleEffectSyncPayload
     public const string ChangeKindPreventAllyDestroyByEnemyEffect = "PreventAllyDestroyByEnemyEffect";
     /// <summary>ST11-014 等：このターン敵ユニットのアタック先に選べない付与。</summary>
     public const string ChangeKindCannotBeChosenAsAttackTarget = "CannotBeChosenAsAttackTarget";
+    /// <summary>GD04-107：このターン、相手ユニットはこのユニットだけをアタック先にしなければならない。</summary>
+    public const string ChangeKindForceDestinedAttackTarget = "ForceDestinedAttackTarget";
+    /// <summary>GD04-119：このターン中、相手ユニットからの効果ダメージを受けない。</summary>
+    public const string ChangeKindIgnoreEnemyUnitEffectDamageUntilEndOfTurn = "IgnoreEnemyUnitEffectDamageUntilEndOfTurn";
+    /// <summary>GD04-028 等：このターン《ブロッカー》を付与（相手盤面のユニット含む）。</summary>
+    public const string ChangeKindGrantBlockerUntilEndOfTurn = "GrantBlockerUntilEndOfTurn";
     /// <summary>ハサウェイ等：UntilEOT/UntilEndOfBattle のアクティブ敵攻撃付与。</summary>
     public const string ChangeKindAttackActiveEnemy = "AttackActiveEnemy";
     /// <summary>ST08-009 等：次のスタートフェイズで通常アクティブ化しない。</summary>
@@ -133,6 +139,8 @@ public class OnlineBattleEffectSyncPayload
     public const string ChangeKindDestroyDeployedBase = "DestroyDeployedBase";
     /// <summary>G007-050 等：対象ユニットにセットされたパイロットだけを破壊する。</summary>
     public const string ChangeKindDestroyPairedPilot = "DestroyPairedPilot";
+    /// <summary>GD04-099 等：対象ユニットのパイロットを持ち主の手札へ戻す。ユニットは残す。</summary>
+    public const string ChangeKindReturnPairedPilotToHand = "ReturnPairedPilotToHand";
 
     public static string ToJson(OnlineBattleUnitEffectChange[] changes)
     {

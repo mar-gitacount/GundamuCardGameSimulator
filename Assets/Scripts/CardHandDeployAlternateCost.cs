@@ -10,6 +10,10 @@ public static class CardHandDeployAlternateCost
     public const string UnicornDestroyModeSacrificeEffectName =
         "HandDeploy_OptionalDestroyLinkedUnicornModeLv5_PlayAsZeroCostLevel";
 
+    /// <summary>手札配備時、トラッシュのコマンド1〜5枚を除外し、除外枚数だけ Lv/Cost を下げる（GD07-073）。</summary>
+    public const string ExileTrashCommandsReduceLvCostEffectName =
+        "HandDeploy_OptionalExile1to5CommandsFromTrash_ReduceLvCostEach";
+
     public sealed class Profile
     {
         public string sacrificeNameContains = "Unicorn Mode";
@@ -45,6 +49,33 @@ public static class CardHandDeployAlternateCost
 
             profile = new Profile();
             return true;
+        }
+
+        return false;
+    }
+
+    public static bool HasTrashCommandExileDeploy(CardData data)
+    {
+        if (data?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = data.timedEffects[i];
+            if (timed == null || string.IsNullOrWhiteSpace(timed.effectsName))
+            {
+                continue;
+            }
+
+            if (string.Equals(
+                    timed.effectsName.Trim(),
+                    ExileTrashCommandsReduceLvCostEffectName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
         }
 
         return false;

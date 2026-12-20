@@ -488,6 +488,26 @@
             ]
         },
         {
+            "effectSetName": "OptionalBounceEnemyLv4OrLess_SelectSingle",
+            "displayName": "Lv4以下の敵1体を手札に戻してもよい",
+            "effects": [
+                {
+                    "type": 9,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 0,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 4,
+                    "optionalPlayerConfirm": true,
+                    "choicePromptJa": "Lv.4以下の相手ユニット1つを手札に戻しますか？",
+                    "choicePromptEn": "Return 1 enemy Unit of Lv.4 or less to its owner's hand?"
+                }
+            ]
+        },
+        {
             "effectSetName": "BounceEnemyUnitLv4OrLess_SelectSingle",
             "displayName": "敵ユニット(Lv4以下)1体を手札に戻す",
             "effects": [
@@ -2240,6 +2260,38 @@
             ]
         },
         {
+            "effectSetName": "OnPilotMounted_AddEx1_ThenNextBattleDamageReduction2",
+            "displayName": "セット時：EXリソース1。次のバトルダメージを2軽減",
+            "effects": [
+                {
+                    "type": 33,
+                    "value": 1,
+                    "target": 5
+                },
+                {
+                    "type": 88,
+                    "value": 2,
+                    "target": 0,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "MovePairedPilot_AllyAgeSystem_ExcludeAge3Normal",
+            "displayName": "セット中パイロットを〔AGEシステム〕の別ユニットへ",
+            "effects": [
+                {
+                    "type": 89,
+                    "value": 1,
+                    "target": 8,
+                    "selectionMode": 1,
+                    "targetFeatureId": 44,
+                    "targetCardNameExcludes": "Gundam AGE-3 Normal",
+                    "requireTargetHasNoPilot": true
+                }
+            ]
+        },
+        {
             "effectSetName": "AddExResource1_Self",
             "displayName": "自分にEXリソースを1追加（再利用可）",
             "effects": [
@@ -3161,7 +3213,7 @@
                     "type": 1,
                     "value": 1,
                     "target": 5,
-                    "selectionMode": 0,
+                    "selectionMode": -1,
                     "statTarget": 0,
                     "duration": 0,
                     "valueMode": 0,
@@ -7296,6 +7348,31 @@
             ]
         },
         {
+            "effectSetName": "RestActiveAllyLeagueMilitaire_And_RestEnemyLv3OrLess_OnPlayed",
+            "displayName": "【配備時】アクティブな〔リガ・ミリティア〕味方1体とLv.3以下の敵1体をレスト",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 16,
+                    "requireTargetIsNotRest": true,
+                    "forbidSkipUnitPick": true
+                },
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
             "effectSetName": "EffectBattleEnemyAp3OrLess_SelectSingle",
             "displayName": "AP3以下の敵ユニット1体とダメージステップのみのバトル",
             "effects": [
@@ -10532,6 +10609,42 @@
             ]
         },
         {
+            "effectSetName": "AddShield1_ThenDamage2_AllyVaganAndEnemy_IfOwnerTurn_OnBaseDeployed",
+            "displayName": "【配備時】シールド1枚を手札へ。自分ターンなら〔ヴェイガン〕味方1体と敵1体に2ダメージ",
+            "effects": [
+                {
+                    "type": 6,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 0
+                },
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 65,
+                    "forbidSkipUnitPick": true,
+                    "abortRemainingChainOnSkip": true,
+                    "effectActivationConditions": [
+                        {
+                            "boardSide": -1,
+                            "checkKind": -1,
+                            "turnCheck": 0
+                        }
+                    ]
+                },
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "forbidSkipUnitPick": true,
+                    "abortRemainingChainOnSkip": true
+                }
+            ]
+        },
+        {
             "effectSetName": "DeployGrazeCustomToken_IfEnemyUnits1to4",
             "displayName": "敵が1〜4体ならグレイズカスタムトークン配備",
             "effects": [
@@ -11275,7 +11388,10 @@
                     "value": 1,
                     "target": 5,
                     "selectionMode": -1,
-                    "targetFeatureIds": [12, 11],
+                    "targetFeatureIds": [
+                        12,
+                        11
+                    ],
                     "requireAllTargetFeatures": true,
                     "revealDiscardedToOpponent": true,
                     "optionalPlayerConfirm": true
@@ -11401,6 +11517,53 @@
             ]
         },
         {
+            "effectSetName": "OnBlockedByEnemyLv4OrLess_NoBattleDamage_ThisBattle",
+            "displayName": "Lv.4以下の相手にブロックされたこのバトル中、バトルダメージを受けない",
+            "effects": [
+                {
+                    "type": 52,
+                    "value": -1,
+                    "target": 0,
+                    "selectionMode": -1,
+                    "duration": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "BattleDamageImmunity_FromEnemyBlockerLv4OrLess_OwnerTurn",
+            "displayName": "自分のターン中、Lv.4以下の《ブロッカー》を持つ相手ユニットからのバトルダメージを受けない",
+            "effects": [
+                {
+                    "type": 52,
+                    "value": 4,
+                    "target": 0,
+                    "selectionMode": -1,
+                    "statTarget": 3,
+                    "duration": 0,
+                    "filterTargetIsBlocker": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "ReturnEnemyTrashUnitToDeckBottom_SelectSingle",
+            "displayName": "相手のトラッシュのユニット1枚を選び持ち主の山札の一番下に戻す",
+            "effects": [
+                {
+                    "type": 53,
+                    "value": 1,
+                    "target": 6,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 0,
+                    "targetUnitFilterStat": -1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 0,
+                    "requireExactExileCount": true,
+                    "returnFromTrashToDeckBottom": true
+                }
+            ]
+        },
+        {
             "effectSetName": "DebuffSelfAp4_UntilEOT_OnAttack",
             "displayName": "アタック時、このターン中自身AP-4",
             "effects": [
@@ -11488,7 +11651,10 @@
                     "selectionMode": -1,
                     "statTarget": 0,
                     "duration": 0,
-                    "targetFeatureIds": [61, 64]
+                    "targetFeatureIds": [
+                        61,
+                        64
+                    ]
                 }
             ]
         },
@@ -11503,11 +11669,2298 @@
                     "selectionMode": 1,
                     "statTarget": 0,
                     "duration": 0,
-                    "targetFeatureIds": [61, 64],
+                    "targetFeatureIds": [
+                        61,
+                        64
+                    ],
                     "requireTargetIsRest": true,
                     "activateWithoutGrantingAttack": true,
                     "denyAttackThisTurn": true,
                     "abortRemainingChainOnSkip": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalReturnBlueMountedPilotToHand_OnAttack",
+            "displayName": "攻撃時：セット中の青パイロットを手札に戻してもよい",
+            "effects": [
+                {
+                    "type": 54,
+                    "value": 1,
+                    "target": 0,
+                    "selectionMode": -1,
+                    "optionalPlayerConfirm": true,
+                    "filterTargetUnitColor": true,
+                    "filterTargetUnitColorValue": 2,
+                    "choicePromptJa": "このユニットにセットされている青のパイロットを手札に戻しますか？",
+                    "choicePromptEn": "Return a blue Pilot paired with this Unit to its owner's hand?"
+                }
+            ]
+        },
+        {
+            "effectSetName": "Draw1_OnAllyPilotMounted_CyberNewtypeBlueHost",
+            "displayName": "青ユニットへ〔強化人間〕をセットしたとき1ドロー",
+            "effects": [
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "ChooseLookedRemainderTopOrTrash",
+            "displayName": "OnLook：見た残りを山札の上に戻すかトラッシュへ置くか選ぶ",
+            "effects": [
+                {
+                    "type": 17,
+                    "value": 0,
+                    "target": 5,
+                    "selectionMode": -1,
+                    "lookedRemainderTrashInsteadOfBottom": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OwnerTurn_BuffEarthFederationAlliesAp1",
+            "displayName": "自分のターン中：〔地球連邦〕味方すべて AP+1",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 3,
+                    "duration": 1,
+                    "targetFeatureId": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "MarkAllyEarthFederation_EnemyKillWatch",
+            "displayName": "味方〔地球連邦〕を敵撃破監視",
+            "effects": [
+                {
+                    "type": 28,
+                    "value": 0,
+                    "target": 3,
+                    "selectionMode": -1,
+                    "targetFeatureId": 2,
+                    "observedUnitTriggerKind": 0,
+                    "duration": 1,
+                    "resolveAfterDealtBattleDamage": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "RestEnemyHp5OrLess_SelectSingle",
+            "displayName": "HP5以下の敵1つをレスト",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 1,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "DeployPartsToken_OnAttack",
+            "displayName": "パーツトークン1体配備",
+            "effects": [
+                {
+                    "type": 22,
+                    "value": 1,
+                    "target": 5,
+                    "deployUnitSource": 0,
+                    "deployCardId": 1000543
+                }
+            ]
+        },
+        {
+            "effectSetName": "ActivateAllyOtherWBT_Lv4Plus",
+            "displayName": "他の〔ホワイトベース隊〕Lv4以上1つをアクティブ",
+            "effects": [
+                {
+                    "type": 25,
+                    "value": 1,
+                    "target": 8,
+                    "selectionMode": 1,
+                    "targetFeatureId": 33,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 0,
+                    "targetUnitStatCompareValue": 4
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantBlocker_AllyLeagueMilitaireTokens_Permanent",
+            "displayName": "〔リーグミリタリー〕トークンにブロッカー",
+            "effects": [
+                {
+                    "type": 86,
+                    "value": 0,
+                    "target": 9,
+                    "duration": 0,
+                    "targetFeatureId": 16
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnLook_AddCbUnitLv5OrLess_Reveal_Optional",
+            "displayName": "OnLook：Lv5以下〔CB〕ユニットを手札へ加えてもよい",
+            "effects": [
+                {
+                    "type": 14,
+                    "value": 1,
+                    "target": 5,
+                    "targetFeatureId": 25,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 0,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5,
+                    "revealDiscardedToOpponent": true,
+                    "optionalPlayerConfirm": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnLook_AddAcademyUnitOrCommand_Optional",
+            "displayName": "OnLook：〔アカデミー〕ユニット/コマンドを手札へ加えてもよい",
+            "effects": [
+                {
+                    "type": 14,
+                    "value": 1,
+                    "target": 5,
+                    "targetFeatureId": 23,
+                    "filterTargetAsUnitOrPilot": false,
+                    "revealDiscardedToOpponent": true,
+                    "optionalPlayerConfirm": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnLook_AddCommand_Optional",
+            "displayName": "OnLook：コマンドを手札へ加えてもよい",
+            "effects": [
+                {
+                    "type": 14,
+                    "value": 1,
+                    "target": 5,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 2,
+                    "revealDiscardedToOpponent": true,
+                    "optionalPlayerConfirm": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnLook_AddPhantomPain_Optional",
+            "displayName": "OnLook：〔ファントムペイン〕なら手札へ加えてもよい",
+            "effects": [
+                {
+                    "type": 14,
+                    "value": 1,
+                    "target": 5,
+                    "targetFeatureId": 54,
+                    "revealDiscardedToOpponent": true,
+                    "optionalPlayerConfirm": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnLook_AddCbCard_Optional",
+            "displayName": "OnLook：〔CB〕なら手札へ加えてもよい",
+            "effects": [
+                {
+                    "type": 14,
+                    "value": 1,
+                    "target": 5,
+                    "targetFeatureId": 25,
+                    "revealDiscardedToOpponent": true,
+                    "optionalPlayerConfirm": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantAttackActiveEnemy_SuperSoldierPaired_EnemyLv4OrLess",
+            "displayName": "〔超人兵士〕セット味方：Lv4以下のアクティブ敵を攻撃可",
+            "effects": [
+                {
+                    "type": 12,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "requireTargetMountedPilotHasTargetFeature": true,
+                    "targetFeatureId": 60,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 4
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantAttackActiveEnemy_AllyOtherAcademy_EnemyLv3OrLess",
+            "displayName": "他の〔アカデミー〕：Lv3以下アクティブ敵を攻撃可",
+            "effects": [
+                {
+                    "type": 12,
+                    "value": 1,
+                    "target": 8,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetFeatureId": 23,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantAttackActiveEnemy_AllyCb_DamagedEnemy",
+            "displayName": "〔CB〕味方：ダメージを受けているアクティブ敵を攻撃可",
+            "effects": [
+                {
+                    "type": 12,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetFeatureId": 25,
+                    "requireTargetDamaged": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantBlocker_EnemyActive_UntilEOT",
+            "displayName": "アクティブな敵1つにブロッカー（ターン終了まで）",
+            "effects": [
+                {
+                    "type": 86,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "requireTargetIsNotRest": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "IncomingReduction1_Self_Permanent",
+            "displayName": "受けるダメージ1軽減（常時）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 0,
+                    "statTarget": 7,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "ReduceResolvingOpponentDamage1_Self",
+            "displayName": "相手からのダメージを1軽減（そのダメージ・ターン1回）",
+            "effects": [
+                {
+                    "type": 87,
+                    "value": 1,
+                    "target": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "IncomingReduction1_Self_UntilEOT",
+            "displayName": "受けるダメージ1軽減（ターン終了まで）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 0,
+                    "statTarget": 7,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "IncomingReduction2_Self_UntilEOB",
+            "displayName": "受けるダメージ2軽減（このバトル中）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 0,
+                    "statTarget": 7,
+                    "duration": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "IncomingReduction2_AllyZaftLink_UntilEOT",
+            "displayName": "〔ザフト〕リンク味方の次のダメージ2軽減",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "statTarget": 7,
+                    "duration": 1,
+                    "targetFeatureId": 3,
+                    "requireTargetIsLinked": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "IncomingReduction2_AllyAcademy_UntilEOT",
+            "displayName": "〔学園〕味方の次のダメージ2軽減（EX支払いで4）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "statTarget": 7,
+                    "duration": 1,
+                    "targetFeatureId": 23,
+                    "alternateValueIfPlayedWithEx": 4
+                }
+            ]
+        },
+        {
+            "effectSetName": "IncomingReduction3_Ally_UntilEOB",
+            "displayName": "味方1つのバトルダメージ3軽減（このバトル中）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 3,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "statTarget": 8,
+                    "duration": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage3_Enemy_SelectSingle",
+            "displayName": "敵1つに3ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 3,
+                    "target": 2,
+                    "selectionMode": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage4_Enemy_SelectSingle",
+            "displayName": "敵1つに4ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 4,
+                    "target": 2,
+                    "selectionMode": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_AnyUnit_SelectSingle",
+            "displayName": "ユニット1つに1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 11,
+                    "selectionMode": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_UndamagedEnemy",
+            "displayName": "未ダメージの敵1つに1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_DamagedEnemy",
+            "displayName": "ダメージを受けている敵1つに1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "requireTargetDamaged": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_RestUnit",
+            "displayName": "レストのユニット1つに1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 11,
+                    "selectionMode": 1,
+                    "requireTargetIsRest": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage2_EnemyLv2OrLess",
+            "displayName": "Lv2以下の敵に2ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage2_EnemyLv3OrLess",
+            "displayName": "Lv3以下の敵に2ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_AllLv2OrLess",
+            "displayName": "Lv2以下のユニットすべてに1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 3,
+                    "selectionMode": -1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 2
+                },
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 4,
+                    "selectionMode": -1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_SelfAndEnemy",
+            "displayName": "自分のユニット1つと敵1つに1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "forbidSkipUnitPick": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalDamage2_EnemyAndSelf",
+            "displayName": "敵1つと自身に2ダメージしてもよい",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "optionalPlayerConfirm": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_Self_ThenRestEnemyAp3OrLess",
+            "displayName": "自身に1ダメージ。そうしたならAP3以下の敵をレスト",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 0,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 0,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalRestSelf_ThenDamage2_EnemyLv3OrLess",
+            "displayName": "自身をレストしてもよい。そうしたならLv3以下の敵に2ダメージ",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 0,
+                    "optionalPlayerConfirm": true,
+                    "abortRemainingChainOnSkip": true,
+                    "choicePromptJa": "このユニットをレストにしますか？そうしたなら、Lv.3以下の相手ユニット1つに2ダメージ。",
+                    "choicePromptEn": "You may Rest this Unit. If you do, deal 2 damage to 1 enemy Unit of Lv.3 or less."
+                },
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantFeature_NeoZeon_AllAllies_Permanent",
+            "displayName": "味方すべてに〔ネオ・ジオン〕",
+            "effects": [
+                {
+                    "type": 56,
+                    "value": 6,
+                    "target": 3,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffSelfAp2_PerRestedCb_Permanent",
+            "displayName": "レストの〔CB〕1つにつき自身AP+2",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 0,
+                    "duration": 0,
+                    "valueMode": 1,
+                    "valueCountBoardSide": 0,
+                    "valueCountKind": 4,
+                    "valueCountFeatureId": 25
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAllAllyLeagueMilitaireTokensAp1",
+            "displayName": "〔リーグミリタリー〕トークンすべて AP+1",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 9,
+                    "duration": 1,
+                    "targetFeatureId": 16
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAllyWBT_Ap1_UntilEOT",
+            "displayName": "〔ホワイトベース隊〕味方1つ AP+1",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetFeatureId": 33
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAllyCB_1to3_Ap2_UntilEOT",
+            "displayName": "〔CB〕味方1〜3つ AP+2（このターン中）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 5,
+                    "statTarget": 0,
+                    "selectMinCount": 1,
+                    "selectMaxCount": 3,
+                    "duration": 1,
+                    "targetFeatureId": 25
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAllyMilitiaOrDC_Ap2_UntilEOT",
+            "displayName": "〔ミリシャ〕/〔ディアナ・カウンター〕の味方1体を、このターン中 AP+2",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 1,
+                    "targetFeatureIds": [
+                        24,
+                        79
+                    ]
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAllyAcademy_Ap2_UntilEOT",
+            "displayName": "〔学園〕の味方1体をこのターンAP+2",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 1,
+                    "targetFeatureId": 23
+                }
+            ]
+        },
+        {
+            "effectSetName": "ActivateAllyMilitia_SelectSingle_Gd04069",
+            "displayName": "〔ミリシャ〕の自分のユニット1つをアクティブにする",
+            "effects": [
+                {
+                    "type": 25,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 24,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffSelfAp2_UntilEOT",
+            "displayName": "自身 AP+2（ターン終了まで）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 0,
+                    "statTarget": 0,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffSelfAp4_UntilEOB",
+            "displayName": "自身 AP+4（このバトル中）",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 4,
+                    "target": 0,
+                    "duration": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffSelfAp_PaidCost_UntilEOT",
+            "displayName": "支払ったコスト分自身 AP+",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 0,
+                    "duration": 1,
+                    "valueMode": 1,
+                    "valueCountKind": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "MarkAllyMafty_EnemyKillWatch",
+            "displayName": "〔マフティー〕味方を敵撃破監視",
+            "effects": [
+                {
+                    "type": 28,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 35,
+                    "observedUnitTriggerKind": 0,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "Draw1_IfHand3OrLess",
+            "displayName": "手札3枚以下なら1ドロー",
+            "effects": [
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalPay1_ThenDraw1Discard1",
+            "displayName": "1支払ってもよい。そうしたなら1ドロー1捨て",
+            "effects": [
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 5
+                },
+                {
+                    "type": 24,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "forbidSkipHandDiscard": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "ScaleHandCostByOwnerTrashUnOrSuperpowerCommands",
+            "displayName": "手札：トラッシュの〔国連〕/〔超大国群〕コマンド枚数だけコスト-",
+            "effects": [
+                {
+                    "type": 3,
+                    "value": 1,
+                    "target": 0,
+                    "selectionMode": -1,
+                    "statTarget": 2,
+                    "duration": 0,
+                    "valueMode": 1,
+                    "valueCountBoardSide": 4,
+                    "valueCountKind": 12,
+                    "valueCountFeatureIds": [64, 61]
+                }
+            ]
+        },
+        {
+            "effectSetName": "ModifyHandCostMinus4_IfTrashNeoZeon8",
+            "displayName": "トラッシュに〔ネオ・ジオン〕8枚以上なら手札のこのカードのコスト-4",
+            "effects": [
+                {
+                    "type": 80,
+                    "value": 4,
+                    "target": 0,
+                    "statTarget": 2,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "ModifyHandLvCostMinus3_IfEnemyTrash7",
+            "displayName": "相手トラッシュ7枚以上なら手札のLv/コスト-3",
+            "effects": [
+                {
+                    "type": 80,
+                    "value": 3,
+                    "target": 0,
+                    "statTarget": 4,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "ModifyHandCostMinus2",
+            "displayName": "手札のこのカードのコスト-2",
+            "effects": [
+                {
+                    "type": 80,
+                    "value": 2,
+                    "target": 0,
+                    "statTarget": 2,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "ActivateSelf_OnRestByEffect",
+            "displayName": "このユニットをアクティブにする",
+            "effects": [
+                {
+                    "type": 25,
+                    "value": 1,
+                    "target": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage2_EnemyAp5OrLess",
+            "displayName": "AP5以下の敵に2ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 0,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_EnemyBase",
+            "displayName": "相手のベース1つ（配備／EX）に1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantBreach3_Self_UntilEOB",
+            "displayName": "自身に突破3（このバトル中）",
+            "effects": [
+                {
+                    "type": 48,
+                    "value": 3,
+                    "target": 0,
+                    "duration": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "Exile7Vulture_ThenDestroyEnemyLv8OrLess",
+            "displayName": "〔バルトール〕7枚除外。そうしたならLv8以下の敵/ベースを破壊",
+            "effects": [
+                {
+                    "type": 21,
+                    "value": 7,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "targetFeatureId": 66,
+                    "requireExactExileCount": true,
+                    "optionalPlayerConfirm": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 8,
+                    "filterTargetAsUnitOrPilot": false
+                }
+            ]
+        },
+        {
+            "effectSetName": "AttackActiveEnemy_IfTrash7_DuringPair",
+            "displayName": "キーワード持ちアクティブ敵を攻撃可",
+            "effects": [
+                {
+                    "type": 12,
+                    "value": 0,
+                    "target": 0,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "DestroyBattlingEnemy_OnDealBattleDamage",
+            "displayName": "バトルダメージを与えた敵を破壊",
+            "effects": [
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 0,
+                    "resolveAfterDealtBattleDamage": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "DebuffEnemyLv6OrLessAp_PerVirtueInTrash",
+            "displayName": "Lv6以下の敵APをトラッシュのガンダムヴァーチェ名の枚数だけ下げる",
+            "effects": [
+                {
+                    "type": 3,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 6,
+                    "valueMode": 1,
+                    "valueCountBoardSide": 4,
+                    "valueCountKind": 8,
+                    "targetCardNameContains": "Gundam Virtue"
+                }
+            ]
+        },
+        {
+            "effectSetName": "Draw1_IfDeployedFromTrash",
+            "displayName": "トラッシュから配備したなら1ドロー",
+            "effects": [
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "DestroyEnemyLv1OrAp1",
+            "displayName": "Lv1以下またはAP1以下の敵を破壊",
+            "effects": [
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "DebuffEnemyAp2_UntilEOT",
+            "displayName": "敵1つ AP-2（ターン終了まで）",
+            "effects": [
+                {
+                    "type": 3,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "DebuffEnemyAp1_UntilEOT",
+            "displayName": "敵1つ AP-1（ターン終了まで）",
+            "effects": [
+                {
+                    "type": 3,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "MountAliPilotFromHand_Optional",
+            "displayName": "手札のAli al-Saachezをセットしてもよい",
+            "effects": [
+                {
+                    "type": 81,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 1,
+                    "targetCardNameContains": "Ali al-Saachez",
+                    "optionalPlayerConfirm": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "AddSelfToHand_IfEnemyCb",
+            "displayName": "相手に〔CB〕がいれば手札へ",
+            "effects": [
+                {
+                    "type": 27,
+                    "value": 1,
+                    "target": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "ExileSuperpowerAndUn_ThenActivateSelfNoAttack",
+            "displayName": "〔超大国群〕と〔国連〕を1枚ずつ除外。そうしたなら自身アクティブ・攻撃不可",
+            "effects": [
+                {
+                    "type": 21,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": -1,
+                    "targetUnitFilterStat": -1,
+                    "targetFeatureId": 61,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 21,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": -1,
+                    "targetUnitFilterStat": -1,
+                    "targetFeatureId": 64,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 25,
+                    "value": 1,
+                    "target": 0,
+                    "selectionMode": -1
+                },
+                {
+                    "type": 26,
+                    "value": 1,
+                    "target": 0,
+                    "selectionMode": -1,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "BounceEnemyHp3OrLess",
+            "displayName": "HP3以下の敵を手札に戻す",
+            "effects": [
+                {
+                    "type": 9,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 1,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "BounceEnemyHp5OrLess",
+            "displayName": "HP5以下の敵を手札に戻す",
+            "effects": [
+                {
+                    "type": 9,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 1,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "BounceEnemyHp1",
+            "displayName": "HP1の敵を手札に戻す",
+            "effects": [
+                {
+                    "type": 9,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 1,
+                    "targetUnitStatCompareOp": 2,
+                    "targetUnitStatCompareValue": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "BounceEnemyLv3OrLess",
+            "displayName": "Lv3以下の敵を手札に戻す",
+            "effects": [
+                {
+                    "type": 9,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "BounceRestEnemyLv3OrLess",
+            "displayName": "レストのLv3以下の敵を手札に戻す",
+            "effects": [
+                {
+                    "type": 9,
+                    "value": 1,
+                    "target": 7,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantTurnEndRepair2_Ally",
+            "displayName": "味方1つにリペア2（ターン終了まで）",
+            "effects": [
+                {
+                    "type": 55,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "RestEnemyLv2OrLess_1to2",
+            "displayName": "Lv2以下の敵1〜2つをレスト",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 5,
+                    "selectMinCount": 1,
+                    "selectMaxCount": 2,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "RestEnemyLv3OrLess",
+            "displayName": "Lv3以下の敵をレスト",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "ForceEnemyAttackTarget_RestedAlly_UntilEOT",
+            "displayName": "レストの味方を攻撃対象に強制",
+            "effects": [
+                {
+                    "type": 35,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "requireTargetIsRest": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "ForceChosenRestedAllyAsAttackTarget_UntilEOT",
+            "displayName": "選んだレストの味方を、このターンの強制アタック先にする",
+            "effects": [
+                {
+                    "type": 35,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "requireTargetIsRest": true,
+                    "chosenUnitBecomesForcedAttackTarget": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "AllyEnemyEffectDamageImmunity_NewtypePaired_UntilEOT",
+            "displayName": "〔ニュータイプ〕セットの味方1体は、このターン中、相手ユニットの効果ダメージを受けない",
+            "effects": [
+                {
+                    "type": 63,
+                    "value": 0,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "requireTargetMountedPilotHasTargetFeature": true,
+                    "targetFeatureId": 19
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantAttackActiveEnemy_AllyAcademy_EnemyAp5OrLess",
+            "displayName": "〔学園〕味方1体（EX支払いで1～2体）：AP5以下のアクティブ敵を攻撃可",
+            "effects": [
+                {
+                    "type": 12,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 5,
+                    "duration": 1,
+                    "selectMinCount": 1,
+                    "selectMaxCount": 1,
+                    "selectMaxCountIfPlayedWithEx": 2,
+                    "targetFeatureId": 23,
+                    "targetUnitFilterStat": 0,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "RestAllyEarthFederation_ThenRestEnemyLv3OrLess",
+            "displayName": "〔地球連邦〕をレスト：Lv3以下の敵をレスト",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 2,
+                    "requireTargetIsNotRest": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "ThisDeployedBaseImmunity_EnemyLv4OrLess_WhileRestedZeon",
+            "displayName": "レストの〔ジオン〕がいれば、このベースはLv4以下の相手ユニットからバトルダメージを受けない",
+            "effects": [
+                {
+                    "type": 67,
+                    "value": 4,
+                    "target": 0,
+                    "duration": 0,
+                    "targetFeatureId": 5,
+                    "deployedBaseImmunityIncludesUnitTokens": true,
+                    "deployedBaseImmunityBattleDamageOnly": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "Pay1_RestAllyCb_ThenDamage1_EnemyLv5OrLess",
+            "displayName": "1支払い〔CB〕レスト：Lv5以下の敵に1ダメージ",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 25,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_ToBattlingEnemyAp3OrLess",
+            "displayName": "バトル中のAP3以下の敵に1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 0,
+                    "requireTargetBattlingEnemyUnit": true,
+                    "targetUnitFilterStat": 0,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 3
+                }
+            ]
+        },
+        {
+            "effectSetName": "DestroyEnemyAp2OrLess_IfTrashVulture7",
+            "displayName": "AP2以下の敵を破壊",
+            "effects": [
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 0,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 2
+                }
+            ]
+        },
+        {
+            "effectSetName": "Draw1_AllPlayers",
+            "displayName": "全員1ドロー",
+            "effects": [
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 5
+                },
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 6
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage3_SelfBase",
+            "displayName": "このベースに3ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 3,
+                    "target": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "ExileCommandFromTrash_ThenDebuffEnemyAp1",
+            "displayName": "トラッシュのコマンド1枚を除外：相手ユニット1つをこのターン中 AP-1",
+            "effects": [
+                {
+                    "type": 21,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 2,
+                    "requireExactExileCount": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 3,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "DeployAlvaaronTokenRested",
+            "displayName": "レストのアルヴァアロンを配備",
+            "effects": [
+                {
+                    "type": 22,
+                    "value": 1,
+                    "target": 5,
+                    "deployUnitSource": 0,
+                    "deployCardId": 1001046,
+                    "deployUnitAsRested": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "DeployGundnodeToken",
+            "displayName": "ガンドノードを配備",
+            "effects": [
+                {
+                    "type": 22,
+                    "value": 1,
+                    "target": 5,
+                    "deployUnitSource": 0,
+                    "deployCardId": 1001047
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantHighMobility_AllyPhantomPainLinked_UntilEOT",
+            "displayName": "〔ファントムペイン〕リンク味方に高機動",
+            "effects": [
+                {
+                    "type": 11,
+                    "value": 0,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetFeatureId": 54,
+                    "requireTargetIsLinked": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "PreventNextStartPhaseActive_RestEnemy",
+            "displayName": "レストの敵は次のスタートでアクティブにならない",
+            "effects": [
+                {
+                    "type": 69,
+                    "value": 1,
+                    "target": 7,
+                    "selectionMode": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "AddFromTrash_GreenEfPilot_ThenDiscard1",
+            "displayName": "トラッシュの緑〔地球連邦〕パイロットを手札へ。そうしたなら1捨て",
+            "effects": [
+                {
+                    "type": 40,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 1,
+                    "targetFeatureId": 2,
+                    "filterTargetUnitColor": true,
+                    "filterTargetUnitColorValue": 1,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 24,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "forbidSkipHandDiscard": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "EnemyDiscard1_IfHand4Plus",
+            "displayName": "手札4枚以上の相手は1枚捨てる",
+            "effects": [
+                {
+                    "type": 24,
+                    "value": 1,
+                    "target": 6,
+                    "selectionMode": 1,
+                    "opponentChoosesTarget": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalDamage1_Self_ThenRecoverAllyTekkadan1",
+            "displayName": "自身に1ダメージしてもよい。そうしたなら他の〔鉄華団〕を1回復",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 0,
+                    "optionalPlayerConfirm": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 32,
+                    "value": 1,
+                    "target": 8,
+                    "selectionMode": 1,
+                    "targetFeatureId": 28,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalDamage1_AllyTekkadan_ThenActivate",
+            "displayName": "〔鉄華団〕1つに1ダメージしてもよい。アクティブにする",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 28,
+                    "optionalPlayerConfirm": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 25,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 4
+                }
+            ]
+        },
+        {
+            "effectSetName": "ActivateRestPreventerOrGTeamLink_NoAttack",
+            "displayName": "レストの〔プリベンター〕/〔Gチーム〕リンクをアクティブ・攻撃不可",
+            "effects": [
+                {
+                    "type": 25,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureIds": [
+                        55,
+                        37
+                    ],
+                    "requireTargetIsRest": true,
+                    "requireTargetIsLinked": true,
+                    "activateWithoutGrantingAttack": true,
+                    "denyAttackThisTurn": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "RecoverAlly1_ThenAp2_UntilEOT",
+            "displayName": "味方1つを1回復し AP+2",
+            "effects": [
+                {
+                    "type": 32,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 4,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "RecoverAlly3_SelectSingle",
+            "displayName": "ユニット1つを3回復",
+            "effects": [
+                {
+                    "type": 32,
+                    "value": 3,
+                    "target": 11,
+                    "selectionMode": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "RecoverAllyAcademy2_ThenDrawIfPilotLv3OrLess",
+            "displayName": "〔アカデミー〕を2回復。パイロットLv3以下なら1ドロー",
+            "effects": [
+                {
+                    "type": 32,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 23,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "ChooseOne_BounceHp5_Or_Recover3",
+            "displayName": "HP5以下バウンスか3回復",
+            "effects": [
+                {
+                    "type": 38,
+                    "value": 0,
+                    "target": 5,
+                    "choiceBranches": [
+                        {
+                            "labelJa": "HP5以下の敵を手札に戻す",
+                            "labelEn": "Return an enemy Unit with 5 or less HP",
+                            "effectsName": "BounceEnemyHp5OrLess"
+                        },
+                        {
+                            "labelJa": "ユニット1つを3回復",
+                            "labelEn": "Recover 3 HP on 1 Unit",
+                            "effectsName": "RecoverAlly3_SelectSingle"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "effectSetName": "ChooseOne_RestResource_Or_AddPilotLv5FromTrash",
+            "displayName": "レストリソースかLv5以上パイロット回収",
+            "effects": [
+                {
+                    "type": 38,
+                    "value": 0,
+                    "target": 5,
+                    "choiceBranches": [
+                        {
+                            "labelJa": "リソースをレストで1つ置く",
+                            "labelEn": "Place 1 rested Resource",
+                            "effects": [
+                                {
+                                    "type": 39,
+                                    "value": 1,
+                                    "target": 5
+                                }
+                            ]
+                        },
+                        {
+                            "labelJa": "トラッシュのLv5以上パイロットを手札へ",
+                            "labelEn": "Add a Lv.5+ Pilot from trash",
+                            "effects": [
+                                {
+                                    "type": 40,
+                                    "value": 1,
+                                    "target": 5,
+                                    "selectionMode": 1,
+                                    "filterByTargetCardType": true,
+                                    "targetCardType": 1,
+                                    "targetUnitFilterStat": 3,
+                                    "targetUnitStatCompareOp": 0,
+                                    "targetUnitStatCompareValue": 5
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "effectSetName": "DestroyFirst2Shields_Enemy",
+            "displayName": "相手プレイヤーに2ダメージ（シールド先頭）",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 6
+                }
+            ]
+        },
+        {
+            "effectSetName": "MountSelfFromTrashAsPilot",
+            "displayName": "EXでプレイしたコマンドを『Gundam Lfrith』へセットしてもよい",
+            "effects": [
+                {
+                    "type": 41,
+                    "value": 1,
+                    "target": 5,
+                    "optionalPlayerConfirm": true,
+                    "targetCardNameContains": "Gundam Lfrith",
+                    "mountPaidCardFromTrash": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantBreach1_AllyTokens_Permanent",
+            "displayName": "自分のユニットトークンすべては《突破1》を得る",
+            "effects": [
+                {
+                    "type": 48,
+                    "value": 1,
+                    "target": 9,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "DuringLink_NonTokenLv3OrLessDeployRested",
+            "displayName": "【リンク中】ユニットトークン以外のLv.3以下はレストで配備される",
+            "effects": [
+                {
+                    "type": 91,
+                    "value": 3,
+                    "target": 4,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "AddExResource1_OnBurst",
+            "displayName": "バースト：EXリソース1",
+            "effects": [
+                {
+                    "type": 33,
+                    "value": 1,
+                    "target": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "ActivateSelfOnMain",
+            "displayName": "このカードの【メイン】を発動",
+            "effects": [
+                {
+                    "type": 46,
+                    "value": 0,
+                    "target": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "AddFromTrash_TransAmUnit",
+            "displayName": "トラッシュのTrans-Amユニットを手札へ",
+            "effects": [
+                {
+                    "type": 40,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 0,
+                    "targetCardNameContains": "Trans-Am"
+                }
+            ]
+        },
+        {
+            "effectSetName": "AddFromTrash_SuppressionPurpleUnit",
+            "displayName": "トラッシュの制圧持ち紫ユニットを手札へ",
+            "effects": [
+                {
+                    "type": 40,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 0,
+                    "filterTargetUnitColor": true,
+                    "filterTargetUnitColorValue": 6
+                }
+            ]
+        },
+        {
+            "effectSetName": "RedirectIncomingBattleDamage_AllyAcademy_UntilEOB",
+            "displayName": "バトルダメージを〔学園〕味方へリダイレクト",
+            "effects": [
+                {
+                    "type": 70,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 2,
+                    "targetFeatureId": 23
+                }
+            ]
+        },
+        {
+            "effectSetName": "RedirectIncomingBattleDamage_AllyMinerva_UntilEOT",
+            "displayName": "〔ミネルバ隊〕のバトルダメージをこのユニットへ",
+            "effects": [
+                {
+                    "type": 70,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetFeatureId": 31
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalReturnEnemyPilotToHand",
+            "displayName": "相手のパイロット1つを選んでもよい。持ち主の手札に戻す",
+            "effects": [
+                {
+                    "type": 54,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "optionalPlayerConfirm": true,
+                    "requireTargetHasPilot": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "ExileThisThenDeployPresidentialOfficeFromHand",
+            "displayName": "自身を除外してもよい。そうしたなら手札の大統領府を配備",
+            "effects": [
+                {
+                    "type": 8,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "deployUnitSource": 1,
+                    "targetCardNameContains": "Presidential Office",
+                    "optionalPlayerConfirm": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "RestAllyCb_3_ThenDamage4_Enemy",
+            "displayName": "〔CB〕3つをレスト：敵に4ダメージ",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 3,
+                    "target": 1,
+                    "selectionMode": 5,
+                    "selectMinCount": 3,
+                    "selectMaxCount": 3,
+                    "targetFeatureId": 25,
+                    "forbidSkipUnitPick": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 0,
+                    "value": 4,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "forbidSkipUnitPick": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "MillTop2_ThenDamageEnemyAp4OrLess_PerMinervaMilled",
+            "displayName": "山札上2枚トラッシュ。〔ミネルバ隊〕の枚数だけAP4以下の敵にダメージ",
+            "effects": [
+                {
+                    "type": 19,
+                    "value": 2,
+                    "target": 5,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 0,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 4,
+                    "valueMode": 1,
+                    "valueCountKind": 7
+                }
+            ]
+        },
+        {
+            "effectSetName": "BounceEnemyHp5OrLess_IfUnAllies2",
+            "displayName": "HP5以下の敵を手札に戻す",
+            "effects": [
+                {
+                    "type": 9,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 1,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "HighMobility_Self_IfAcademy",
+            "displayName": "このユニットが〔アカデミー〕なら高機動",
+            "effects": [
+                {
+                    "type": 11,
+                    "value": 0,
+                    "target": 0,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "AllyEnemyEffectDamageImmunity_LeagueMilitaireTokens",
+            "displayName": "〔リーグミリタリー〕トークンは敵効果ダメージ1軽減",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 9,
+                    "statTarget": 5,
+                    "duration": 0,
+                    "targetFeatureId": 16
+                }
+            ]
+        },
+        {
+            "effectSetName": "GrantSuppress_Self_Permanent",
+            "displayName": "制圧（常時）",
+            "effects": [
+                {
+                    "type": 5,
+                    "value": 2,
+                    "target": 0,
+                    "duration": 0
+                }
+            ]
+        },
+        {
+            "effectSetName": "AddFromTrash_PilotLv5Plus",
+            "displayName": "トラッシュのLv5以上パイロットを手札へ",
+            "effects": [
+                {
+                    "type": 40,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 1,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 0,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "RestResource1",
+            "displayName": "リソースをレストで1つ置く",
+            "effects": [
+                {
+                    "type": 39,
+                    "value": 1,
+                    "target": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "PlaceRestedExResource1",
+            "displayName": "EXリソース1つをレストで置く",
+            "effects": [
+                {
+                    "type": 39,
+                    "value": 1,
+                    "target": 5,
+                    "placeRestedExResource": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "UsePriorRecoverThenBuffAp2",
+            "displayName": "直前対象をAP+2",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 7,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "HandDeploy_OptionalExile1to5CommandsFromTrash_ReduceLvCostEach",
+            "displayName": "手札配備：トラッシュのコマンド1〜5枚を除外し、除外枚数だけLv/Costを下げる",
+            "effects": []
+        },
+        {
+            "effectSetName": "AddFromTrashToHand_WhiteCommand_SelectSingle",
+            "displayName": "トラッシュの白コマンド1枚を手札へ",
+            "effects": [
+                {
+                    "type": 40,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 2,
+                    "filterTargetUnitColor": true,
+                    "filterTargetUnitColorValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "DestroyOwnUnitThenOpponentChoosesDestroy",
+            "displayName": "自分のユニット1体を破壊。そうしたなら相手プレイヤーが自分のユニット1体を破壊",
+            "effects": [
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "opponentChoosesTarget": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage2_EnemyUnit_WithBlocker_SelectSingle",
+            "displayName": "《ブロッカー》を持つ相手ユニット1体に2ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 2,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "filterTargetIsBlocker": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "FirstStrike_AllyBattlingEnemyBlocker_UntilEOB",
+            "displayName": "《ブロッカー》の相手とバトル中の味方1体に《先制攻撃》（この戦闘中）",
+            "effects": [
+                {
+                    "type": 47,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 2,
+                    "requireTargetBattlingEnemyUnit": true,
+                    "requireTargetBattlingEnemyHasBlocker": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1or2_RestEnemy_IfOwnerUnits3Plus",
+            "displayName": "レストの相手ユニット1体に1ダメージ。自分のユニットが3体以上ならさらに1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 7,
+                    "selectionMode": 1,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 7,
+                    "selectionMode": 4,
+                    "effectActivationConditions": [
+                        {
+                            "boardSide": 0,
+                            "checkKind": 12,
+                            "unitCountCompareOp": 0,
+                            "unitCountThreshold": 3
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalRest1to2OtherActiveCb_ThenDamageAllEnemyLv6OrLessPerRested",
+            "displayName": "他のアクティブ〔CB〕1～2をレストしてもよい。そうしたならレストした数だけLv6以下の敵全体にダメージ",
+            "effects": [
+                {
+                    "type": 10,
+                    "value": 2,
+                    "target": 8,
+                    "selectionMode": 5,
+                    "selectMinCount": 1,
+                    "selectMaxCount": 2,
+                    "targetFeatureId": 25,
+                    "requireTargetIsNotRest": true,
+                    "abortRemainingChainOnSkip": true
+                },
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 4,
+                    "selectionMode": -1,
+                    "valueMode": 1,
+                    "valueCountKind": 10,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 6
+                }
+            ]
+        },
+        {
+            "effectSetName": "Damage1_EnemyUnit_Per4MfUnitsInTrash_SelectSingle",
+            "displayName": "敵ユニット1体に、トラッシュの〔MF〕ユニット4枚につき1ダメージ",
+            "effects": [
+                {
+                    "type": 0,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "valueMode": 1,
+                    "valueCountBoardSide": 4,
+                    "valueCountKind": 9,
+                    "valueCountMinUnitLevel": 4,
+                    "valueCountFeatureId": 12
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnAction_IncomingDmgReduction2_Or3IfCbLink_UntilEOB",
+            "displayName": "【アクション】味方1体：このバトル中、受けるダメージを2軽減。〔CB〕リンクユニットなら3",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "statTarget": 7,
+                    "duration": 2,
+                    "valueMode": 0
+                },
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 4,
+                    "statTarget": 7,
+                    "duration": 2,
+                    "valueMode": 0,
+                    "effectActivationConditions": [
+                        {
+                            "boardSide": -1,
+                            "checkKind": 62,
+                            "turnCheck": -1,
+                            "minimumCount": 1
+                        },
+                        {
+                            "boardSide": -1,
+                            "checkKind": 44,
+                            "turnCheck": -1,
+                            "featureId": 25,
+                            "minimumCount": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "effectSetName": "AddFromTrashToHand_Unit_Lv5OrLess",
+            "displayName": "トラッシュのLv.5以下のユニット1枚を手札に加える",
+            "effects": [
+                {
+                    "type": 40,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 0,
+                    "valueMode": 0,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 0,
+                    "filterTargetUnitLevel": true,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
+            "effectSetName": "RecoverHp2_AllyALaws_SelectSingle",
+            "displayName": "〔A-Laws〕の味方1体を2回復",
+            "effects": [
+                {
+                    "type": 32,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "targetFeatureId": 89
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnLink_BuffAllyEfOrAgeAp1_Per4OwnerLevel_UntilEOT",
+            "displayName": "【リンク時】自分のLv.4につき、地球連邦かAGEシステムの味方すべてをこのターンAP+1",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 3,
+                    "selectionMode": -1,
+                    "statTarget": 0,
+                    "duration": 1,
+                    "valueMode": 1,
+                    "valueCountKind": 11,
+                    "valueCountMinUnitLevel": 4,
+                    "targetFeatureIds": [2, 44]
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnPlayed_NextBattleDamageReduction2_AllyCb_Select",
+            "displayName": "【配備時】CBの味方1体が次に受けるバトルダメージをこのターン2軽減",
+            "effects": [
+                {
+                    "type": 88,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetFeatureId": 25
+                }
+            ]
+        },
+        {
+            "effectSetName": "OptionalActivateTrashSpecialMoveThenExile",
+            "displayName": "【アタック時】トラッシュの必殺技コマンド1枚を発動し、その後除外してもよい",
+            "effects": [
+                {
+                    "type": 90,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 1,
+                    "optionalPlayerConfirm": true,
+                    "filterByTargetCardType": true,
+                    "targetCardType": 2,
+                    "targetFeatureId": 11
+                }
+            ]
+        },
+        {
+            "effectSetName": "DebuffEnemyAp3_ThenDestroyEnemyAp0_IfAttackingMfBurningGundam",
+            "displayName": "敵1体をこのターンAP-3。アタック中のMFバーニングガンダムがいればAP0の敵1体を破壊",
+            "effects": [
+                {
+                    "type": 3,
+                    "value": 3,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "statTarget": 0,
+                    "duration": 1
+                },
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 1,
+                    "targetUnitFilterStat": 0,
+                    "targetUnitStatCompareOp": 2,
+                    "targetUnitStatCompareValue": 0,
+                    "effectActivationConditions": [
+                        {
+                            "boardSide": -1,
+                            "checkKind": 77,
+                            "turnCheck": -1,
+                            "featureId": 12,
+                            "minimumCount": 1,
+                            "cardNameContains": "Burning Gundam"
+                        }
+                    ]
                 }
             ]
         }

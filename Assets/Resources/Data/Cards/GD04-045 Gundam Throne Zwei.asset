@@ -34,16 +34,32 @@ MonoBehaviour:
   type: 0
   battleZones: 3
   attackFlg: 0
-  timedEffects: []
+  timedEffects:
+  - timing: 18
+    activationConditions: []
+    requireChainObservationContext: 0
+    effectsName: GrantAttackActiveEnemy_AllyCb_DamagedEnemy
+    effects: []
+    activationCost: 0
+    oncePerTurn: 0
+    observedUnitTriggerKind: -1
   features:
   - {fileID: 11400000, guid: 374064caad5947b0bb2b44e5adee549a, type: 2}
   - {fileID: 11400000, guid: 40682b74ec7b47729b317e9aedfd74f2, type: 2}
   pilotIds: []
   link:
   - pilotCardId: 0
+    linkPilotIds: []
+    linkPilotIdIds: 
+    pilotFeatures:
+    - {fileID: 11400000, guid: 40682b74ec7b47729b317e9aedfd74f2, type: 2}
+    pilotFeatureIds:
+    - 62
+  - pilotCardId: 0
     linkPilotIds:
     - {fileID: 11400000, guid: 9318b83195ea4b2fad563f9db4501ddc, type: 2}
-    linkPilotIdIds: 
+    linkPilotIdIds:
+    - 45
     pilotFeatures: []
     pilotFeatureIds: 
   pilotMountOnPilotMountedSource: 0
@@ -54,7 +70,7 @@ MonoBehaviour:
   isShieldToken: 0
   isRepair: 0
   repairAmount: 0
-  notUsedOnline: 1
+  notUsedOnline: 0
   cannotMountPilot: 0
   gcgId:
     setKind: 2

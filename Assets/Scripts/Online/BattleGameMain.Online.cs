@@ -1245,6 +1245,87 @@ public partial class BattleGameMain
         });
     }
 
+    /// <summary>GD04-119 の「相手ユニット効果ダメージ無効」を相手クライアントへ同期する。</summary>
+    private void QueueOnlineIgnoreEnemyUnitEffectDamageUntilEndOfTurn(CardController target)
+    {
+        if (!IsOnlineBattle() || _applyingRemoteBattleAction || target == null)
+        {
+            return;
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            BeginOnlineEffectSyncBatch(PlayerType.Player);
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            return;
+        }
+
+        AssignBattleInstanceIdIfNeeded(target);
+        TryQueueOnlineUnitTargetChange(target, new OnlineBattleUnitEffectChange
+        {
+            changeKind = OnlineBattleEffectSyncPayload.ChangeKindIgnoreEnemyUnitEffectDamageUntilEndOfTurn,
+            duration = (int)EffectDuration.UntilEndOfTurn
+        });
+    }
+
+    /// <summary>GD04-107 の強制アタック先を相手クライアントへ同期する。</summary>
+    private void QueueOnlineDestinedBattleForcedTarget(CardController target)
+    {
+        if (!IsOnlineBattle() || _applyingRemoteBattleAction || target == null)
+        {
+            return;
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            BeginOnlineEffectSyncBatch(PlayerType.Player);
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            return;
+        }
+
+        AssignBattleInstanceIdIfNeeded(target);
+        TryQueueOnlineUnitTargetChange(target, new OnlineBattleUnitEffectChange
+        {
+            changeKind = OnlineBattleEffectSyncPayload.ChangeKindForceDestinedAttackTarget,
+            duration = (int)EffectDuration.UntilEndOfTurn
+        });
+    }
+
+    /// <summary>このターン中の《ブロッカー》付与を相手クライアントへ同期する（相手盤面のユニット含む）。</summary>
+    private void QueueOnlineGrantBlockerUntilEndOfTurn(CardController target)
+    {
+        if (!IsOnlineBattle() || _applyingRemoteBattleAction || target == null)
+        {
+            return;
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            BeginOnlineEffectSyncBatch(PlayerType.Player);
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            Debug.LogWarning(
+                $"[EffectSync] GrantBlocker queue skipped (batch inactive) "
+                + $"unit={FormatOnlineEffectSyncUnit(target)}");
+            return;
+        }
+
+        AssignBattleInstanceIdIfNeeded(target);
+        TryQueueOnlineUnitTargetChange(target, new OnlineBattleUnitEffectChange
+        {
+            changeKind = OnlineBattleEffectSyncPayload.ChangeKindGrantBlockerUntilEndOfTurn,
+            duration = (int)EffectDuration.UntilEndOfTurn
+        });
+    }
+
     /// <summary>PreventNextStartPhaseActive 付与を相手クライアントへ同期する。</summary>
     private void QueueOnlineSkipNextStartPhaseActiveGrant(CardController target)
     {
@@ -1304,6 +1385,28 @@ public partial class BattleGameMain
             Debug.Log(
                 $"[EffectSync][QueueDestroyPairedPilot] host={FormatOnlineEffectSyncUnit(hostUnit)} "
                 + $"hpAfter:{hostUnit.CurrentHp}");
+        }
+    }
+
+    /// <summary>GD04-099：セット中パイロットの手札戻しを、ホストの instanceId で同期する。</summary>
+    private void QueueOnlineReturnPairedPilotToHand(CardController hostUnit)
+    {
+        if (hostUnit == null || hostUnit.Data == null || !_onlineEffectSyncActive)
+        {
+            return;
+        }
+
+        AssignBattleInstanceIdIfNeeded(hostUnit);
+        OnlineBattleUnitEffectChange change = new OnlineBattleUnitEffectChange
+        {
+            changeKind = OnlineBattleEffectSyncPayload.ChangeKindReturnPairedPilotToHand,
+            hpAfter = hostUnit.CurrentHp
+        };
+        bool queued = TryQueueOnlineUnitTargetChange(hostUnit, change);
+        if (!queued)
+        {
+            Debug.LogWarning(
+                $"[EffectSync][QueueReturnPairedPilotFail] host={FormatOnlineEffectSyncUnit(hostUnit)}");
         }
     }
 
@@ -1629,7 +1732,8 @@ public partial class BattleGameMain
                 (int)PlayerType.Player,
                 state.resource,
                 state.exResource,
-                state.level)));
+                state.level,
+                state.restedExResource)));
         Debug.Log(
             $"[OnlineBattle] ResourceState (after cost) sent "
             + $"resource:{state.resource} ex:{state.exResource} level:{state.level}");
@@ -1658,7 +1762,8 @@ public partial class BattleGameMain
                 (int)target,
                 state.resource,
                 state.exResource,
-                state.level)));
+                state.level,
+                state.restedExResource)));
         Debug.Log(
             $"[OnlineBattle] ResourceState sent zone:{target} "
             + $"resource:{state.resource} ex:{state.exResource} level:{state.level} delta:{amount}");
@@ -1682,13 +1787,17 @@ public partial class BattleGameMain
             ruleSide,
             action.resourceAfter,
             action.exResourceAfter,
-            action.levelAfter);
+            action.levelAfter,
+            action.restedExAfter);
         Debug.Log(
             $"[OnlineBattle] ResourceState applied localZone:{localZone} "
             + $"resource:{action.resourceAfter} ex:{action.exResourceAfter} level:{action.levelAfter}");
     }
 
-    private void NotifyLocalPilotMounted(CardController hostUnit, CardController pilotCard)
+    private void NotifyLocalPilotMounted(
+        CardController hostUnit,
+        CardController pilotCard,
+        CardController previousHost = null)
     {
         if (_applyingRemoteBattleAction || !IsOnlineBattle() || currentPlayerType != PlayerType.Player
             || hostUnit == null || pilotCard == null || pilotCard.Data == null
@@ -1697,6 +1806,11 @@ public partial class BattleGameMain
             return;
         }
 
+        int previousHostInstanceId = previousHost != null
+            && previousHost.BattleInstanceId > 0
+            && !ReferenceEquals(previousHost, hostUnit)
+            ? previousHost.BattleInstanceId
+            : 0;
         int requestId = BeginPendingOpponentCardConfirmRequest();
         bool sent = SendOnlineBattleMessage(EosOnlineBattleMessage.CreateMountPilot(
             OnlineBattleActionPayload.CreateMountPilot(
@@ -1706,9 +1820,11 @@ public partial class BattleGameMain
                 resourceAfter: gundamRule?.Player != null ? gundamRule.Player.resource : 0,
                 exResourceAfter: gundamRule?.Player != null ? gundamRule.Player.exResource : 0,
                 levelAfter: gundamRule?.Player != null ? gundamRule.Player.level : 0,
-                requestId: requestId)));
+                requestId: requestId,
+                previousHostInstanceId: previousHostInstanceId)));
         Debug.Log(
-            $"[OnlineBattle] MountPilot sync sent. host={hostUnit.BattleInstanceId} pilot={pilotCard.Data.id} "
+            $"[OnlineBattle] MountPilot sync sent. host={hostUnit.BattleInstanceId} "
+            + $"from:{previousHostInstanceId} pilot={pilotCard.Data.id} "
             + $"resource:{(gundamRule?.Player != null ? gundamRule.Player.resource : -1)} requestId:{requestId}");
 
         if (sent)
@@ -2213,6 +2329,8 @@ public partial class BattleGameMain
             pendingUnitAttackAttacker = null;
             pendingOnAttackEffectResolvedAttacker = null;
             PlayerType endingTurnSide = PlayerType.Enemy;
+            // 相手ターン中に払った自分の GD04-069 は、こちらのクライアントで選ぶ。
+            yield return CoResolveGd04069ForSide(PlayerType.Player);
             TriggerAllTimedEffectsForSide(endingTurnSide, EffectTiming.OnTurnEnd);
             yield return new WaitUntil(() => _unitActivatedByEffectWatchRunning <= 0);
             ClearPilotMountedThisTurnForSide(endingTurnSide);
@@ -2220,15 +2338,20 @@ public partial class BattleGameMain
             ClearAttackActiveEnemyGrants(EffectDuration.UntilEndOfTurn);
             ClearNotDirectAttackGrants(EffectDuration.UntilEndOfTurn);
             ClearCannotBeChosenAsAttackGrants(EffectDuration.UntilEndOfTurn);
+            ClearForcedAttackTargetUntilEndOfTurnGrants();
             ClearFirstStrikeGrants(EffectDuration.UntilEndOfTurn);
             ClearHighMobilityUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearBattleDamageImmunityUntilEndOfTurnGrantsForAllInPlayUnits();
+            ClearIgnoreEnemyUnitEffectDamageUntilEndOfTurnForAllInPlayUnits();
             ClearBreachUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearSuppressUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearCopiedKeywordsUntilEndOfTurnForAllInPlayUnits();
             ClearPreventAllyDestroyByEnemyEffectUntilEot();
             ClearShieldAreaEnemyEffectDamageReduction(OpponentSide(endingTurnSide));
             ClearAllOwnerDrewWithEffectThisTurn();
+            ClearGd04069UnitEffectPayments();
+            ClearGd04100UsesThisTurn();
+            ClearGd04129UsesThisTurn();
             DumpTurnResourceUsageLogs(endingTurnSide, "end turn (remote)");
 
             currentPlayerType = PlayerType.Player;
@@ -2551,7 +2674,8 @@ public partial class BattleGameMain
                 AssignBattleInstanceIdIfNeeded(controller);
             }
 
-            if (extras != null && extras.deployAsRested)
+            if ((extras != null && extras.deployAsRested)
+                || ShouldForceNonTokenLowLevelUnitDeployRested(controller))
             {
                 ApplyDeployedUnitRestedState(controller);
             }
@@ -2564,7 +2688,7 @@ public partial class BattleGameMain
             + $"{cardData.cardName} ({cardId}) inst:{controller.BattleInstanceId} "
             + $"replacedInst:{replacedUnitInstanceId} "
             + $"forceUnit:{temporaryBurstUnit} AP:{cardData.power} HP:{cardData.hp} "
-            + $"rested:{(extras != null && extras.deployAsRested)} "
+            + $"rested:{controller.IsRestState} "
             + $"includeRes:{action.includeResourceSnapshot} resource:{action.resourceAfter}");
         FlushPendingMissingUnitEffectSyncForInstance(controller.BattleInstanceId);
         return controller;
@@ -3119,6 +3243,9 @@ public partial class BattleGameMain
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindStat
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindAttackActiveEnemy
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindCannotBeChosenAsAttackTarget
+            || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindForceDestinedAttackTarget
+            || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindIgnoreEnemyUnitEffectDamageUntilEndOfTurn
+            || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindGrantBlockerUntilEndOfTurn
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindSkipNextStartPhaseActive;
     }
 
@@ -3470,7 +3597,11 @@ public partial class BattleGameMain
                     }
 
                     Debug.Log($"[EffectSync][ApplyActivate] #{i} unit={FormatOnlineEffectSyncUnit(unit)}");
-                    TryApplyActivateToUnit(unit);
+                    if (TryApplyActivateToUnit(unit))
+                    {
+                        RefreshConditionalBlockerAbilities();
+                    }
+
                     break;
 
                 case OnlineBattleEffectSyncPayload.ChangeKindCannotBeChosenAsAttackTarget:
@@ -3478,6 +3609,35 @@ public partial class BattleGameMain
                     GrantCannotBeChosenAsAttackUntilEndOfTurn(unit);
                     Debug.Log(
                         $"[EffectSync][ApplyCannotBeChosenAsAttackTarget] #{i} "
+                        + $"unit={FormatOnlineEffectSyncUnit(unit)}");
+                    break;
+
+                case OnlineBattleEffectSyncPayload.ChangeKindForceDestinedAttackTarget:
+                    RegisterDestinedBattleForcedTarget(unit, ResolveCardOwner(unit.transform));
+                    Debug.Log(
+                        $"[EffectSync][ApplyForceDestinedAttackTarget] #{i} "
+                        + $"unit={FormatOnlineEffectSyncUnit(unit)}");
+                    break;
+
+                case OnlineBattleEffectSyncPayload.ChangeKindIgnoreEnemyUnitEffectDamageUntilEndOfTurn:
+                    if (unit != null && unit.Data != null && unit.Data.IsUnitLike() && unit.CurrentHp > 0)
+                    {
+                        unit.GrantIgnoreEnemyUnitEffectDamageUntilEndOfTurn();
+                    }
+
+                    Debug.Log(
+                        $"[EffectSync][ApplyIgnoreEnemyUnitEffectDamageUntilEndOfTurn] #{i} "
+                        + $"unit={FormatOnlineEffectSyncUnit(unit)}");
+                    break;
+
+                case OnlineBattleEffectSyncPayload.ChangeKindGrantBlockerUntilEndOfTurn:
+                    if (unit != null && unit.Data != null && unit.Data.IsUnitLike() && unit.CurrentHp > 0)
+                    {
+                        unit.GrantBlockerUntilEndOfTurn();
+                    }
+
+                    Debug.Log(
+                        $"[EffectSync][ApplyGrantBlockerUntilEndOfTurn] #{i} "
                         + $"unit={FormatOnlineEffectSyncUnit(unit)}");
                     break;
 
@@ -3500,6 +3660,11 @@ public partial class BattleGameMain
                 case OnlineBattleEffectSyncPayload.ChangeKindDestroyPairedPilot:
                     Debug.Log($"[EffectSync][ApplyDestroyPairedPilot] #{i} unit={FormatOnlineEffectSyncUnit(unit)}");
                     ApplyRemoteDestroyPairedPilot(unit);
+                    break;
+
+                case OnlineBattleEffectSyncPayload.ChangeKindReturnPairedPilotToHand:
+                    Debug.Log($"[EffectSync][ApplyReturnPairedPilot] #{i} unit={FormatOnlineEffectSyncUnit(unit)}");
+                    ApplyRemoteReturnPairedPilotToHand(unit);
                     break;
 
                 case OnlineBattleEffectSyncPayload.ChangeKindDestroy:
@@ -3577,6 +3742,39 @@ public partial class BattleGameMain
         Debug.Log(
             $"[EffectSync][ApplyDestroyPairedPilot] removed {FormatOnlineEffectSyncUnit(detached)} "
             + $"from host={FormatOnlineEffectSyncUnit(hostUnit)} hp:{hostUnit.CurrentHp}");
+    }
+
+    /// <summary>受信側：ホストのパイロットを切り離し、その持ち主の手札へ戻す。</summary>
+    private void ApplyRemoteReturnPairedPilotToHand(CardController hostUnit)
+    {
+        if (hostUnit == null || hostUnit.Data == null || !hostUnit.Data.IsUnitLike())
+        {
+            return;
+        }
+
+        CardController pilot = hostUnit.DetachMountedPilotWithoutDestroy();
+        if (pilot == null)
+        {
+            Debug.LogWarning(
+                $"[EffectSync][ApplyReturnPairedPilot] no paired pilot host={FormatOnlineEffectSyncUnit(hostUnit)}");
+            return;
+        }
+
+        PlayerType pilotOwner = ResolveCardOwner(hostUnit.transform);
+        CardGameRule rule = pilotOwner == PlayerType.Player ? cardGameRule : enemyCardGameRule;
+        if (!TryReturnCardInstanceToHand(pilot, pilotOwner, rule))
+        {
+            hostUnit.TryAttachPilot(pilot);
+            Debug.LogWarning(
+                $"[EffectSync][ApplyReturnPairedPilot] hand return failed host={FormatOnlineEffectSyncUnit(hostUnit)}");
+            return;
+        }
+
+        hostUnit.SetBattleStatOverlayVisible(true);
+        RefreshAllFieldOwnerTurnPassives();
+        Debug.Log(
+            $"[EffectSync][ApplyReturnPairedPilot] {FormatOnlineEffectSyncUnit(pilot)} → {pilotOwner} hand "
+            + $"from host={FormatOnlineEffectSyncUnit(hostUnit)}");
     }
 
     /// <summary>リモート破壊時効果用に、破壊元ユニットを instanceId から探す。</summary>
@@ -3666,29 +3864,45 @@ public partial class BattleGameMain
             return;
         }
 
-        if (DeckSettinObject.Instance == null)
-        {
-            return;
-        }
-
-        CardData pilotData = DeckSettinObject.Instance.GetCardDataById(action.cardId);
-        if (pilotData == null)
-        {
-            Debug.LogWarning($"[OnlineBattle] MountPilot unknown pilot card id: {action.cardId}");
-            return;
-        }
-
         PlayerType hostOwner = ResolveCardOwner(hostUnit.transform);
-        GameObject pilotObject = Instantiate(CardImagePrefab, hostUnit.transform);
-        pilotController = pilotObject.GetComponent<CardController>();
-        pilotController.SetUp(pilotData, OnCardClicked);
-
-        if (!hostUnit.TryAttachPilot(pilotController))
+        if (action.previousHostInstanceId > 0)
         {
-            Destroy(pilotObject);
-            pilotController = null;
-            Debug.LogWarning("[OnlineBattle] MountPilot TryAttachPilot failed on remote.");
-            return;
+            CardController previousHost = FindBattleZoneUnitForRemoteSync(
+                action.previousHostInstanceId,
+                PlayerType.Player);
+            if (!TryRelocateRemoteMountedPilot(previousHost, hostUnit, action.cardId, out pilotController))
+            {
+                Debug.LogWarning(
+                    $"[OnlineBattle] MountPilot relocate failed. from:{action.previousHostInstanceId} "
+                    + $"to:{action.instanceId} pilot:{action.cardId}");
+                return;
+            }
+        }
+        else
+        {
+            if (DeckSettinObject.Instance == null)
+            {
+                return;
+            }
+
+            CardData pilotData = DeckSettinObject.Instance.GetCardDataById(action.cardId);
+            if (pilotData == null)
+            {
+                Debug.LogWarning($"[OnlineBattle] MountPilot unknown pilot card id: {action.cardId}");
+                return;
+            }
+
+            GameObject pilotObject = Instantiate(CardImagePrefab, hostUnit.transform);
+            pilotController = pilotObject.GetComponent<CardController>();
+            pilotController.SetUp(pilotData, OnCardClicked);
+
+            if (!hostUnit.TryAttachPilot(pilotController))
+            {
+                Destroy(pilotObject);
+                pilotController = null;
+                Debug.LogWarning("[OnlineBattle] MountPilot TryAttachPilot failed on remote.");
+                return;
+            }
         }
 
         ApplyOnPilotMountedAllyBuffsDirect(hostUnit, pilotController, hostOwner);
@@ -3708,5 +3922,48 @@ public partial class BattleGameMain
             $"[OnlineBattle] Remote pilot mounted. host={action.instanceId} pilot={action.cardId} "
             + $"AP:{hostUnit.CurrentPower} HP:{hostUnit.CurrentHp} "
             + $"includeRes:{action.includeResourceSnapshot} resource:{action.resourceAfter}");
+    }
+
+    /// <summary>
+    /// パイロット付け替え。新しいカードは作らず、移動元に乗っているパイロットを移動先へ移す。
+    /// </summary>
+    private static bool TryRelocateRemoteMountedPilot(
+        CardController previousHost,
+        CardController destination,
+        int pilotCardId,
+        out CardController pilot)
+    {
+        pilot = null;
+        if (previousHost == null || destination == null || pilotCardId <= 0)
+        {
+            return false;
+        }
+
+        CardController mounted = previousHost.MountedPilot;
+        if (mounted == null || mounted.Data == null || mounted.Data.id != pilotCardId)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(previousHost, destination))
+        {
+            pilot = mounted;
+            return true;
+        }
+
+        CardController detached = previousHost.DetachMountedPilotWithoutDestroy();
+        if (detached == null)
+        {
+            return false;
+        }
+
+        if (!destination.TryAttachPilot(detached))
+        {
+            previousHost.TryAttachPilot(detached);
+            return false;
+        }
+
+        pilot = detached;
+        return true;
     }
 }

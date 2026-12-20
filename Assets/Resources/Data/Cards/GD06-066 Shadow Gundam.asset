@@ -78,6 +78,13 @@ MonoBehaviour:
     - 154
     pilotFeatures: []
     pilotFeatureIds: 
+  - pilotCardId: 0
+    linkPilotIds: []
+    linkPilotIdIds: 
+    pilotFeatures:
+    - {fileID: 11400000, guid: e0f1a2b3c4d5e6f708192a3b4c5d6e7f, type: 2}
+    pilotFeatureIds:
+    - 13 
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1
   isBlocker: 1

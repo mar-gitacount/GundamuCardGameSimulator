@@ -5,6 +5,9 @@ EditorUserSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 4
   m_ConfigSettings:
+    GraphicsSettingsInspector_UserSettings:
+      value: 18134705175a055722080a3115371d4a0d55006876786860616b0471b8b26d6aacb72ba5a52a362c3c0ee63201181433fe3e101bf3250b06144ca74c33ea191f058831cb58d5
+      flags: 0
     QuickInstaller_com.unity.purchasing_installRecorded:
       value: 2550581500
       flags: 0
@@ -12,34 +15,34 @@ EditorUserSettings:
       value: 2550581500
       flags: 0
     RecentlyUsedSceneGuid-0:
-      value: 00570c56065151580f5a587548770e44454f4d7d287a72677b7f1e37e0b9306e
-      flags: 0
-    RecentlyUsedSceneGuid-1:
-      value: 5b0007575c56515e0e5a582313205b4413154a7f7a7972672b784b30e7b56660
-      flags: 0
-    RecentlyUsedSceneGuid-2:
-      value: 5707575451500b585c0f0d2446775c44464e48782e7c71627f2a1863e0b6636d
-      flags: 0
-    RecentlyUsedSceneGuid-3:
       value: 0601560551030b585e0f0827122007444f4e1e28292b7e672f781860e3e6326a
       flags: 0
-    RecentlyUsedSceneGuid-4:
+    RecentlyUsedSceneGuid-1:
       value: 05050d5e03040d0f545f5c23417a594414151b7d7f7872637b2b4d66e1b56d6e
       flags: 0
-    RecentlyUsedSceneGuid-5:
+    RecentlyUsedSceneGuid-2:
       value: 5355020303010c5a08575f7314210844144f4d7b287b24692f2b4435b6b4653a
       flags: 0
-    RecentlyUsedSceneGuid-6:
+    RecentlyUsedSceneGuid-3:
       value: 52050253560d0b02555a097242255a4442161d7b74707e367d2a1b32b2b36569
       flags: 0
-    RecentlyUsedSceneGuid-7:
+    RecentlyUsedSceneGuid-4:
       value: 5b00070450060c0d595e0f7747200f44444f4d7d282d72367c2a4965b5b46d6f
       flags: 0
-    RecentlyUsedSceneGuid-8:
+    RecentlyUsedSceneGuid-5:
       value: 5002515e50055e035f5f5c7146720744104f1c727b7c71682c281e37b1e2616c
       flags: 0
-    RecentlyUsedSceneGuid-9:
+    RecentlyUsedSceneGuid-6:
       value: 565751545d515e58555f5e7145735c44434f4c7e2d2e77362b714d32e3e56d3d
+      flags: 0
+    RecentlyUsedSceneGuid-7:
+      value: 005707005c065b080b0b5b7b1277084442154873742e7033787f4865b5e16361
+      flags: 0
+    RecentlyUsedSceneGuid-8:
+      value: 5457025400035a595b0f0f2640700a4414164e282e2b7464287f4e6ae0b9376b
+      flags: 0
+    RecentlyUsedSceneGuid-9:
+      value: 0255075f0406580f5a585e7143275e441216487c297b203529701960bbb2643a
       flags: 0
     vcSharedLogLevel:
       value: 0d5e400f0650

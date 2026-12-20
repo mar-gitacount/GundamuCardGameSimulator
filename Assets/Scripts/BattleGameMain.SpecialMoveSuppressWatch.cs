@@ -114,14 +114,16 @@ public partial class BattleGameMain
     }
 
     /// <summary>
-    /// 手札コマンドや搭乗【メイン】で〔必殺技〕コマンドを発動した直後に呼ぶ。
+    /// 手札コマンドや搭乗【メイン】でコマンドを発動した直後に呼ぶ。
+    /// 先に GD04-066（任意のコマンド【メイン】／【アクション】）を解決し、
+    /// 〔必殺技〕なら従来の必殺技監視へ続ける。
     /// </summary>
     private void NotifyOwnerSpecialMoveCommandActivated(
         PlayerType ownerType,
         CardData commandData,
         Action onComplete = null)
     {
-        if (commandData == null || !commandData.IsCommand() || !commandData.HasFeatureId(SpecialMoveFeatureId))
+        if (commandData == null || !commandData.IsCommand())
         {
             onComplete?.Invoke();
             return;
@@ -135,6 +137,23 @@ public partial class BattleGameMain
             return;
         }
 
+        NotifyOwnerCommandMainOrActionActivated(ownerType, () =>
+        {
+            if (!commandData.HasFeatureId(SpecialMoveFeatureId))
+            {
+                onComplete?.Invoke();
+                return;
+            }
+
+            ContinueOwnerSpecialMoveCommandActivated(ownerType, commandData, onComplete);
+        }, commandData);
+    }
+
+    private void ContinueOwnerSpecialMoveCommandActivated(
+        PlayerType ownerType,
+        CardData commandData,
+        Action onComplete)
+    {
         MarkOwnerSpecialMoveCommandActivatedThisTurn(ownerType);
 
         List<CardController> watchers = CollectOwnerBattleUnitsWithSpecialMoveWatch(ownerType);
@@ -149,6 +168,175 @@ public partial class BattleGameMain
             + $"watchers:{watchers.Count} owner:{ownerType}");
 
         RunOwnerSpecialMoveWatchUnits(ownerType, watchers, 0, onComplete);
+    }
+
+    /// <summary>
+    /// GD04-066: コマンドの【メイン】または【アクション】を発動したとき、
+    /// 場のユニットの監視を解決する。〔必殺技〕かどうかは見ない。
+    /// </summary>
+    private void NotifyOwnerCommandMainOrActionActivated(
+        PlayerType ownerType,
+        Action onComplete,
+        CardData activatedCommand = null)
+    {
+        AbsorbDeployedFieldUnitsIntoBattleZoneLists();
+        List<CardController> watchers = CollectOwnerBattleUnitsWithCommandMainOrActionWatch(ownerType);
+        if (watchers.Count == 0)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        Debug.Log(
+            $"[CommandMainActionWatch] watchers:{watchers.Count} owner:{ownerType} "
+            + $"command:{activatedCommand?.cardName ?? "-"}");
+        RunOwnerCommandMainOrActionWatchUnits(ownerType, watchers, 0, onComplete, activatedCommand);
+    }
+
+    private List<CardController> CollectOwnerBattleUnitsWithCommandMainOrActionWatch(PlayerType ownerType)
+    {
+        List<CardController> result = new List<CardController>();
+        List<CardController> zone = ownerType == PlayerType.Player
+            ? playerBattleZoneCards
+            : enemyBattleZoneCards;
+        if (zone == null)
+        {
+            return result;
+        }
+
+        for (int i = 0; i < zone.Count; i++)
+        {
+            CardController unit = zone[i];
+            if (unit == null || unit.Data == null || !unit.Data.IsUnitLike() || unit.CurrentHp <= 0)
+            {
+                continue;
+            }
+
+            if (UnitHasCommandMainOrActionWatch(unit))
+            {
+                result.Add(unit);
+            }
+        }
+
+        return result;
+    }
+
+    private static bool UnitHasCommandMainOrActionWatch(CardController unit)
+    {
+        if (unit?.Data?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int t = 0; t < unit.Data.timedEffects.Count; t++)
+        {
+            if (unit.Data.timedEffects[t].IsOnOwnerCommandMainOrActionActivatedResolutionBlock())
+            {
+                return true;
+            }
+        }
+
+        CardController pilot = unit.MountedPilot;
+        if (pilot?.Data?.timedEffects == null)
+        {
+            return false;
+        }
+
+        for (int t = 0; t < pilot.Data.timedEffects.Count; t++)
+        {
+            if (pilot.Data.timedEffects[t].IsOnOwnerCommandMainOrActionActivatedResolutionBlock())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void RunOwnerCommandMainOrActionWatchUnits(
+        PlayerType ownerType,
+        List<CardController> watchers,
+        int index,
+        Action onComplete,
+        CardData activatedCommand)
+    {
+        if (watchers == null || index >= watchers.Count)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        CardController unit = watchers[index];
+        if (unit == null)
+        {
+            RunOwnerCommandMainOrActionWatchUnits(ownerType, watchers, index + 1, onComplete, activatedCommand);
+            return;
+        }
+
+        List<TimedEffectData> blocks = new List<TimedEffectData>();
+        AppendCommandMainOrActionWatchBlocks(unit, ownerType, blocks, activatedCommand);
+        CardController pilot = unit.MountedPilot;
+        if (pilot != null && !ReferenceEquals(pilot, unit))
+        {
+            AppendCommandMainOrActionWatchBlocks(pilot, ownerType, blocks, activatedCommand);
+        }
+
+        if (blocks.Count == 0)
+        {
+            RunOwnerCommandMainOrActionWatchUnits(ownerType, watchers, index + 1, onComplete, activatedCommand);
+            return;
+        }
+
+        EffectActivationContext watchContext = BuildActivationContext(ownerType, unit);
+        watchContext.ActivatedCommand = activatedCommand;
+        RunOnPlayedTimedBlocks(
+            unit,
+            ownerType,
+            blocks,
+            0,
+            () => RunOwnerCommandMainOrActionWatchUnits(
+                ownerType, watchers, index + 1, onComplete, activatedCommand),
+            watchContext);
+    }
+
+    private void AppendCommandMainOrActionWatchBlocks(
+        CardController source,
+        PlayerType ownerType,
+        List<TimedEffectData> blocks,
+        CardData activatedCommand)
+    {
+        if (source?.Data?.timedEffects == null || blocks == null)
+        {
+            return;
+        }
+
+        EffectActivationContext activationContext = BuildActivationContext(ownerType, source);
+        activationContext.ActivatedCommand = activatedCommand;
+        for (int i = 0; i < source.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = source.Data.timedEffects[i];
+            if (!timed.IsOnOwnerCommandMainOrActionActivatedResolutionBlock())
+            {
+                continue;
+            }
+
+            if (timed.oncePerTurn && HasUsedPaidActivationThisTurn(ownerType, source, i))
+            {
+                continue;
+            }
+
+            if (!CanRunTimedBlockAtChainTime(timed, activationContext, "OnOwnerCommandMainOrActionActivated"))
+            {
+                continue;
+            }
+
+            if (timed.oncePerTurn)
+            {
+                MarkPaidActivationUsedThisTurn(ownerType, source, i);
+            }
+
+            blocks.Add(timed);
+        }
     }
 
     private List<CardController> CollectOwnerBattleUnitsWithSpecialMoveWatch(PlayerType ownerType)

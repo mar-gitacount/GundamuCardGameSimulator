@@ -14,6 +14,12 @@ public partial class BattleGameMain
         public bool KeepAfterSourceRemoved;
         public bool RequireBattleDamageKill;
         public bool ExpiresAtBattleEnd;
+        /// <summary>
+        /// 味方全体＋時限の MarkObservedUnit。配備時点の盤面だけでなく、
+        /// このターン中に後から出た対象ユニットの撃破も監視する（ペーネロペー等）。
+        /// </summary>
+        public bool WatchMatchingOwnerAlliesUntilExpiry;
+        public List<CardFeatureData> RequiredFeatures;
         public readonly HashSet<int> MarkedInstanceIds = new HashSet<int>();
     }
 
@@ -50,7 +56,18 @@ public partial class BattleGameMain
         EffectData effect,
         List<CardController> markedUnits)
     {
-        if (sourceCard == null || sourceCard.Data == null || effect == null || markedUnits == null || markedUnits.Count == 0)
+        if (sourceCard == null || sourceCard.Data == null || effect == null)
+        {
+            return;
+        }
+
+        bool watchMatchingOwnerAlliesUntilExpiry =
+            effect.target == TargetType.AllyAllUnits
+            && (effect.duration == EffectDuration.UntilEndOfTurn
+                || effect.duration == EffectDuration.UntilEndOfBattle);
+
+        if (!watchMatchingOwnerAlliesUntilExpiry
+            && (markedUnits == null || markedUnits.Count == 0))
         {
             return;
         }
@@ -62,27 +79,33 @@ public partial class BattleGameMain
             SourceData = sourceCard.Data,
             Owner = ownerType,
             TriggerKind = triggerKind,
-            KeepAfterSourceRemoved = effect.duration == EffectDuration.UntilEndOfBattle,
+            KeepAfterSourceRemoved = effect.duration == EffectDuration.UntilEndOfTurn
+                || effect.duration == EffectDuration.UntilEndOfBattle,
             RequireBattleDamageKill = effect.resolveAfterDealtBattleDamage,
             ExpiresAtBattleEnd = effect.duration == EffectDuration.UntilEndOfBattle,
+            WatchMatchingOwnerAlliesUntilExpiry = watchMatchingOwnerAlliesUntilExpiry,
+            RequiredFeatures = new List<CardFeatureData>(effect.GetTargetFeatures()),
         };
 
-        for (int i = 0; i < markedUnits.Count; i++)
+        if (markedUnits != null)
         {
-            CardController unit = markedUnits[i];
-            if (unit == null || unit.Data == null || !unit.Data.IsUnitLike())
+            for (int i = 0; i < markedUnits.Count; i++)
             {
-                continue;
-            }
+                CardController unit = markedUnits[i];
+                if (unit == null || unit.Data == null || !unit.Data.IsUnitLike())
+                {
+                    continue;
+                }
 
-            AssignBattleInstanceIdIfNeeded(unit);
-            if (unit.BattleInstanceId > 0)
-            {
-                entry.MarkedInstanceIds.Add(unit.BattleInstanceId);
+                AssignBattleInstanceIdIfNeeded(unit);
+                if (unit.BattleInstanceId > 0)
+                {
+                    entry.MarkedInstanceIds.Add(unit.BattleInstanceId);
+                }
             }
         }
 
-        if (entry.MarkedInstanceIds.Count == 0)
+        if (entry.MarkedInstanceIds.Count == 0 && !entry.WatchMatchingOwnerAlliesUntilExpiry)
         {
             return;
         }
@@ -90,7 +113,8 @@ public partial class BattleGameMain
         _observedUnitWatches.Add(entry);
         Debug.Log(
             $"[ObservedUnitWatch] 登録 source:{sourceCard.Data.cardName}(id:{sourceCard.Data.id}) "
-            + $"trigger:{triggerKind} units:{entry.MarkedInstanceIds.Count}");
+            + $"trigger:{triggerKind} units:{entry.MarkedInstanceIds.Count} "
+            + $"watchAllAllies:{entry.WatchMatchingOwnerAlliesUntilExpiry}");
     }
 
     private void PruneObservedUnitWatchesOnCardRemoved(CardController removedCard)
@@ -119,7 +143,13 @@ public partial class BattleGameMain
                 entry.MarkedInstanceIds.Remove(removedCard.BattleInstanceId);
             }
 
-            if (entry.MarkedInstanceIds.Count == 0 || entry.SourceData == null)
+            if (entry.SourceData == null)
+            {
+                _observedUnitWatches.RemoveAt(i);
+                continue;
+            }
+
+            if (entry.MarkedInstanceIds.Count == 0 && !entry.WatchMatchingOwnerAlliesUntilExpiry)
             {
                 _observedUnitWatches.RemoveAt(i);
             }
@@ -160,7 +190,7 @@ public partial class BattleGameMain
                 || entry.SourceData == null
                 || (entry.RequireBattleDamageKill && !destroyedByBattleDamage)
                 || !IsObservedUnitWatchTriggerMatch(entry.TriggerKind, triggerKind)
-                || !entry.MarkedInstanceIds.Contains(killer.BattleInstanceId))
+                || !ObservedUnitWatchMatchesKiller(entry, killer, killerOwner))
             {
                 continue;
             }
@@ -182,7 +212,41 @@ public partial class BattleGameMain
         Debug.Log(
             $"[OnObservedUnitTrigger] actor:{killer.Data.cardName}(id:{killer.Data.id}) "
             + $"trigger:{triggerKind} victim:{destroyedUnit?.Data?.cardName} watches:{matches.Count}");
-        RunObservedUnitWatchRewardQueue(matches, 0, killerOwner, killer, destroyedUnit, triggerKind, onComplete);
+        RunObservedUnitWatchRewardQueue(
+            matches,
+            0,
+            killerOwner,
+            killer,
+            destroyedUnit,
+            triggerKind,
+            destroyedByBattleDamage,
+            onComplete);
+    }
+
+    /// <summary>
+    /// 明示マーク済み、または味方全体時限監視で特徴が一致する自軍ユニットか。
+    /// </summary>
+    private static bool ObservedUnitWatchMatchesKiller(
+        ObservedUnitWatchEntry entry,
+        CardController killer,
+        PlayerType killerOwner)
+    {
+        if (entry == null || killer == null || killer.Data == null || !killer.Data.IsUnitLike())
+        {
+            return false;
+        }
+
+        if (killer.BattleInstanceId > 0 && entry.MarkedInstanceIds.Contains(killer.BattleInstanceId))
+        {
+            return true;
+        }
+
+        if (!entry.WatchMatchingOwnerAlliesUntilExpiry || killerOwner != entry.Owner)
+        {
+            return false;
+        }
+
+        return MatchesRequiredFeatures(killer, entry.RequiredFeatures);
     }
 
     private void RunObservedUnitWatchRewardQueue(
@@ -192,6 +256,7 @@ public partial class BattleGameMain
         CardController actingUnit,
         CardController triggerContextUnit,
         ObservedUnitTriggerKind triggerKind,
+        bool destroyedByBattleDamage,
         System.Action onComplete)
     {
         if (matches == null || matchIndex >= matches.Count)
@@ -207,6 +272,7 @@ public partial class BattleGameMain
             actingUnit,
             triggerContextUnit,
             triggerKind,
+            destroyedByBattleDamage,
             () => RunObservedUnitWatchRewardQueue(
                 matches,
                 matchIndex + 1,
@@ -214,6 +280,7 @@ public partial class BattleGameMain
                 actingUnit,
                 triggerContextUnit,
                 triggerKind,
+                destroyedByBattleDamage,
                 onComplete));
     }
 
@@ -223,6 +290,7 @@ public partial class BattleGameMain
         CardController actingUnit,
         CardController triggerContextUnit,
         ObservedUnitTriggerKind triggerKind,
+        bool destroyedByBattleDamage,
         System.Action onComplete)
     {
         if (entry == null || entry.SourceData == null)
@@ -239,7 +307,12 @@ public partial class BattleGameMain
         }
 
         EffectActivationContext activationContext =
-            BuildObservedUnitTriggerActivationContext(ownerType, sourceCard, actingUnit, triggerContextUnit);
+            BuildObservedUnitTriggerActivationContext(
+                ownerType,
+                sourceCard,
+                actingUnit,
+                triggerContextUnit,
+                destroyedByBattleDamage);
         List<TimedEffectData> blocks = new List<TimedEffectData>();
         for (int i = 0; i < entry.SourceData.timedEffects.Count; i++)
         {
@@ -270,6 +343,7 @@ public partial class BattleGameMain
             ownerType,
             actingUnit,
             triggerContextUnit,
+            destroyedByBattleDamage,
             blocks,
             0,
             onComplete);
@@ -280,6 +354,7 @@ public partial class BattleGameMain
         PlayerType ownerType,
         CardController actingUnit,
         CardController triggerContextUnit,
+        bool destroyedByBattleDamage,
         List<TimedEffectData> blocks,
         int blockIndex,
         System.Action onComplete)
@@ -292,7 +367,12 @@ public partial class BattleGameMain
 
         TimedEffectData block = blocks[blockIndex];
         EffectActivationContext activationContext =
-            BuildObservedUnitTriggerActivationContext(ownerType, sourceCard, actingUnit, triggerContextUnit);
+            BuildObservedUnitTriggerActivationContext(
+                ownerType,
+                sourceCard,
+                actingUnit,
+                triggerContextUnit,
+                destroyedByBattleDamage);
         if (!CanRunTimedBlockAtChainTime(block, activationContext, "OnObservedUnitTrigger"))
         {
             RunOnObservedUnitTriggerTimedBlocks(
@@ -300,6 +380,7 @@ public partial class BattleGameMain
                 ownerType,
                 actingUnit,
                 triggerContextUnit,
+                destroyedByBattleDamage,
                 blocks,
                 blockIndex + 1,
                 onComplete);
@@ -311,6 +392,7 @@ public partial class BattleGameMain
             ownerType,
             actingUnit,
             triggerContextUnit,
+            destroyedByBattleDamage,
             block.GetResolvedEffects(),
             0,
             () => RunOnObservedUnitTriggerTimedBlocks(
@@ -318,6 +400,7 @@ public partial class BattleGameMain
                 ownerType,
                 actingUnit,
                 triggerContextUnit,
+                destroyedByBattleDamage,
                 blocks,
                 blockIndex + 1,
                 onComplete));
@@ -328,6 +411,7 @@ public partial class BattleGameMain
         PlayerType ownerType,
         CardController actingUnit,
         CardController triggerContextUnit,
+        bool destroyedByBattleDamage,
         IReadOnlyList<EffectData> effects,
         int index,
         System.Action onDone)
@@ -342,14 +426,14 @@ public partial class BattleGameMain
         if (effect == null)
         {
             TryExecuteOnObservedUnitTriggerEffectChain(
-                sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone);
+                sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone);
             return;
         }
 
         if (effect.type == EffectType.MarkObservedUnit)
         {
             TryExecuteOnObservedUnitTriggerEffectChain(
-                sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone);
+                sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone);
             return;
         }
 
@@ -365,16 +449,21 @@ public partial class BattleGameMain
             }
 
             TryExecuteOnObservedUnitTriggerEffectChain(
-                sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone);
+                sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone);
             return;
         }
 
         EffectActivationContext activationContext =
-            BuildObservedUnitTriggerActivationContext(ownerType, sourceCard, actingUnit, triggerContextUnit);
+            BuildObservedUnitTriggerActivationContext(
+                ownerType,
+                sourceCard,
+                actingUnit,
+                triggerContextUnit,
+                destroyedByBattleDamage);
         if (!ShouldApplyChainedEffect(effect, activationContext, "OnObservedUnitTrigger"))
         {
             TryExecuteOnObservedUnitTriggerEffectChain(
-                sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone);
+                sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone);
             return;
         }
 
@@ -383,7 +472,7 @@ public partial class BattleGameMain
             ownerType,
             effect,
             () => TryExecuteOnObservedUnitTriggerEffectChain(
-                sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone)))
+                sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone)))
         {
             return;
         }
@@ -398,7 +487,7 @@ public partial class BattleGameMain
                 baseMagnitude > 0 ? baseMagnitude : 1,
                 allowBurstSource: false,
                 onComplete: () => TryExecuteOnObservedUnitTriggerEffectChain(
-                    sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone));
+                    sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone));
             return;
         }
 
@@ -409,7 +498,7 @@ public partial class BattleGameMain
                 ownerType,
                 effect,
                 () => TryExecuteOnObservedUnitTriggerEffectChain(
-                    sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone));
+                    sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone));
             return;
         }
 
@@ -420,7 +509,7 @@ public partial class BattleGameMain
                 ownerType,
                 effect,
                 () => TryExecuteOnObservedUnitTriggerEffectChain(
-                    sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone));
+                    sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone));
             return;
         }
 
@@ -432,7 +521,7 @@ public partial class BattleGameMain
                 effect,
                 null,
                 () => TryExecuteOnObservedUnitTriggerEffectChain(
-                    sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone));
+                    sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone));
             return;
         }
 
@@ -443,7 +532,7 @@ public partial class BattleGameMain
                 ownerType,
                 effect,
                 () => TryExecuteOnObservedUnitTriggerEffectChain(
-                    sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone));
+                    sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone));
             return;
         }
 
@@ -452,7 +541,7 @@ public partial class BattleGameMain
             ownerType,
             effect,
             () => TryExecuteOnObservedUnitTriggerEffectChain(
-                sourceCard, ownerType, actingUnit, triggerContextUnit, effects, index + 1, onDone));
+                sourceCard, ownerType, actingUnit, triggerContextUnit, destroyedByBattleDamage, effects, index + 1, onDone));
     }
 
     private IEnumerator WaitObservedUnitWatchEffectsCoroutine(
@@ -475,7 +564,8 @@ public partial class BattleGameMain
         PlayerType ownerType,
         CardController sourceCard,
         CardController actingUnit,
-        CardController triggerContextUnit)
+        CardController triggerContextUnit,
+        bool destroyedByBattleDamage = false)
     {
         EffectActivationContext baseContext = BuildActivationContext(ownerType, sourceCard);
         CardController mountHost = actingUnit != null ? actingUnit : triggerContextUnit;
@@ -498,6 +588,6 @@ public partial class BattleGameMain
             baseContext.DestroyingCard,
             baseContext.HasDestroyingCardOwner,
             baseContext.DestroyingCardOwner,
-            baseContext.DestroyedByBattleDamage);
+            destroyedByBattleDamage);
     }
 }

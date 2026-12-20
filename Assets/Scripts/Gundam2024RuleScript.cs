@@ -57,20 +57,27 @@ public class Gundam2024RuleScript
     {
         public int level;
         public int resource;
+        /// <summary>支払いに使えるアクティブな EX リソース。</summary>
         public int exResource;
+        /// <summary>レスト状態の EX リソース。レベルには含むが、自分のターン開始まで支払いに使えない。</summary>
+        public int restedExResource;
         /// <summary>シールド枚数（山札からシールドエリアに置いたカード数と同期させる想定）。</summary>
         public int shield;
         /// <summary>EXベース（ルール上のカウンター。初期値はマリガン後のセットアップで設定）。</summary>
         public int exBase;
         public int handCount;
         public int deckCount;
-        public int TotalLevel => level + exResource;
+        /// <summary>アクティブ＋レストの EX 枚数。</summary>
+        public int TotalExResource => exResource + restedExResource;
+
+        public int TotalLevel => level + TotalExResource;
 
         public void ResetForGameStart(RuleConfig config, int initialDeckCount)
         {
             level = Mathf.Max(0, config.startingLevel);
             resource = Mathf.Max(0, config.startingResource);
             exResource = 0;
+            restedExResource = 0;
             shield = 0;
             exBase = 0;
             handCount = config.startingHand;
@@ -423,6 +430,32 @@ public class Gundam2024RuleScript
         return true;
     }
 
+    /// <summary>
+    /// EXリソースを amount 個レストで置く（GD04-085 等）。
+    /// アクティブな EX には加えず、自分のターン開始でアクティブになる。
+    /// アクティブ＋レストの合計が <see cref="MaxExResource"/> を超える分は置かない。
+    /// </summary>
+    public bool TryPlaceRestedExResource(PlayerSide side, int amount)
+    {
+        PlayerState state = GetState(side);
+        int requested = Mathf.Max(1, amount);
+        int room = Mathf.Max(0, MaxExResource - state.TotalExResource);
+        if (room <= 0)
+        {
+            Debug.Log(
+                $"[Resource] PlaceRestedExResource failed at maxEx:{MaxExResource} "
+                + $"side:{side} active:{state.exResource} rested:{state.restedExResource}");
+            return false;
+        }
+
+        int placeCount = Mathf.Min(requested, room);
+        state.restedExResource += placeCount;
+        Debug.Log(
+            $"[Resource] PlaceRestedExResource x{placeCount} side:{side} "
+            + $"active:{state.exResource} rested:{state.restedExResource} TotalLevel:{state.TotalLevel}");
+        return true;
+    }
+
     /// <summary>旧名互換。挙動は <see cref="TryPlaceRestedResource"/> と同じ。</summary>
     public bool TryRestResource(PlayerSide side, int amount)
     {
@@ -714,7 +747,15 @@ public class Gundam2024RuleScript
             state.level = Config.maxLevel;
         }
 
-        // EXは自動でResourceに加算しない。必要時にボタン等で変換して使う。
+        // EXは自動でResourceに加算しない。レストの EX だけアクティブに戻す。
+        if (state.restedExResource > 0)
+        {
+            int room = Mathf.Max(0, MaxExResource - state.exResource);
+            int activate = Mathf.Min(state.restedExResource, room);
+            state.exResource += activate;
+            state.restedExResource = 0;
+        }
+
         state.resource = state.level;
     }
 

@@ -7,7 +7,13 @@ public static class CardFeatureExtensions
 {
     public static bool HasFeature(this CardData card, CardFeatureData feature)
     {
-        if (card == null || feature == null || card.features == null)
+        if (card == null || feature == null)
+        {
+            return false;
+        }
+
+        card.EnsureFeaturesResolved();
+        if (card.features == null)
         {
             return false;
         }

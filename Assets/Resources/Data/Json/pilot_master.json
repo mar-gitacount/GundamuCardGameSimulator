@@ -977,6 +977,66 @@
             "pilotKey": "Norris_Packard",
             "displayName": "ノリス・パッカード",
             "description": ""
+        },
+        {
+            "id": 164,
+            "pilotKey": "Kyral_Mekirel",
+            "displayName": "キラル・メキレル",
+            "description": ""
+        },
+        {
+            "id": 165,
+            "pilotKey": "Karen_Joshua",
+            "displayName": "カレン・ジョシュア",
+            "description": ""
+        },
+        {
+            "id": 166,
+            "pilotKey": "Shiro_Amada",
+            "displayName": "シロウ・アマダ",
+            "description": ""
+        },
+        {
+            "id": 167,
+            "pilotKey": "Aina_Sahalin",
+            "displayName": "アイナ・サハリン",
+            "description": ""
+        },
+        {
+            "id": 168,
+            "pilotKey": "Johann_Trinity",
+            "displayName": "ヨハン・トリニティ",
+            "description": ""
+        },
+        {
+            "id": 169,
+            "pilotKey": "Gates_Capa",
+            "displayName": "ゲーツ・キャパ",
+            "description": ""
+        },
+        {
+            "id": 170,
+            "pilotKey": "Junko_Jenko",
+            "displayName": "ジュンコ・ジェンコ",
+            "description": ""
+        },
+        {
+            "id": 171,
+            "pilotKey": "Louise_Halevy",
+            "displayName": "Louise Halevy",
+            "description": ""
+        },
+        {
+            "id": 172,
+            "pilotKey": "Gael_Chan",
+            "displayName": "ガエル・チャン",
+            "description": ""
+        },
+        {
+            "id": 173,
+            "pilotKey": "Meshe_Kunn",
+            "displayName": "メシェー・クン",
+            "description": ""
         }
     ]
 }
