@@ -435,8 +435,10 @@ public class MainActivity extends Activity {
         String batchText = bundle.tweetText;
         int batchCount = (allImages.size() + X_IMAGE_LIMIT - 1) / X_IMAGE_LIMIT;
         if (batchCount > 1) {
+            String dateTime = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.JAPAN).format(new Date());
             batchText = TodayBattleCollector.fitTweet(
-                    "本日のAI対戦結果 " + (batchIndex + 1) + "/" + batchCount + "\n詳細は画像\n#GundamCardGame #AutoBattle");
+                    "本日の対戦結果 " + dateTime + " " + (batchIndex + 1) + "/" + batchCount
+                            + "\n#GundamCardGame #AutoBattle");
         }
         PostJob.request(this, batchText, true, end - start);
         android.content.ClipboardManager clipboard =

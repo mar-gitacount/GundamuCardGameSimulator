@@ -68,7 +68,7 @@ final class TodayBattleCollector {
         TodayBattleBundle bundle = new TodayBattleBundle();
         bundle.dateLabel = dateLabel;
         bundle.series.addAll(seriesList);
-        bundle.tweetText = buildTweet(dateLabel, seriesList);
+        bundle.tweetText = buildTweet();
 
         // 1対戦につき1枚。VS詳細と戦歴をその対戦の画像にまとめる
         for (int i = 0; i < seriesList.size(); i++) {
@@ -290,52 +290,13 @@ final class TodayBattleCollector {
         return null;
     }
 
-    private String buildTweet(String dateLabel, List<SeriesResult> seriesList) throws Exception {
-        int matches = 0;
-        int playerWins = 0;
-        int enemyWins = 0;
-        ArrayList<String> seriesLines = new ArrayList<String>();
-        for (int i = 0; i < seriesList.size(); i++) {
-            SeriesResult series = seriesList.get(i);
-            DeckInfo player = loadDeck(series.playerDeck);
-            DeckInfo enemy = loadDeck(series.enemyDeck);
-            seriesLines.add((i + 1) + ") " + shorten(player.title, 16)
-                    + " vs " + shorten(enemy.title, 16)
-                    + " " + series.playerWins + "-" + series.enemyWins);
-            matches += series.matches.size();
-            playerWins += series.playerWins;
-            enemyWins += series.enemyWins;
-        }
-
-        String footer = "詳細は画像\n#GundamCardGame #AutoBattle";
-        String header = "本日のAI対戦結果 " + dateLabel + "\n"
-                + "合計 " + matches + "試合 PlayerAI " + playerWins + "-" + enemyWins + "\n";
-
-        StringBuilder sb = new StringBuilder();
-        sb.append(header);
-        for (int i = 0; i < seriesLines.size(); i++) {
-            String next = sb.toString() + seriesLines.get(i) + "\n" + footer;
-            if (next.length() > TWEET_LIMIT) {
-                break;
-            }
-            sb.append(seriesLines.get(i)).append("\n");
-        }
-        sb.append(footer);
-        return fitTweet(sb.toString());
+    private String buildTweet() {
+        // 対戦カードは画像に載せ、本文は見出しと日時とハッシュタグだけにする
+        String dateTime = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.JAPAN).format(new Date());
+        return fitTweet("本日の対戦結果 " + dateTime + "\n#GundamCardGame #AutoBattle");
     }
 
     private static final int TWEET_LIMIT = 144;
-
-    private static String shorten(String text, int max) {
-        if (text == null) {
-            return "";
-        }
-        String value = text.trim();
-        if (value.length() <= max) {
-            return value;
-        }
-        return value.substring(0, Math.max(1, max - 1)) + "…";
-    }
 
     /** X の投稿上限に収める。 */
     static String fitTweet(String text) {
