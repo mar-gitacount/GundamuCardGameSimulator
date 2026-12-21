@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">X Test Post</string>
+    <string name="accessibility_service_label">X Test Post 自動操作</string>
+    <string name="accessibility_service_description">Xアプリを開いてテスト投稿するために使います。</string>
+</resources>
