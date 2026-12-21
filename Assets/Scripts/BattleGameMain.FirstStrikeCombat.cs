@@ -362,6 +362,12 @@ public partial class BattleGameMain
             return null;
         }
 
+        CardController turnRecipient = TryResolveTurnBattleDamageRedirectRecipient(intended);
+        if (turnRecipient != null)
+        {
+            return turnRecipient;
+        }
+
         bool is018 = IsGd06018QubeleyMkII(intended);
         if (!is018
             && !intended.HasIncomingBattleDamageRedirectThisBattle
@@ -538,6 +544,12 @@ public partial class BattleGameMain
             : recipientOwner;
         if (recipient.Data != null && recipient.Data.IsUnitLike())
         {
+            damage = recipient.ConsumeNextIncomingDamageReduction(damage);
+            if (damage <= 0)
+            {
+                return;
+            }
+
             int beforeNext = damage;
             damage = recipient.ConsumeNextBattleDamageReduction(damage);
             if (damage != beforeNext)

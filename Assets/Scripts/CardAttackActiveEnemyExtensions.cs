@@ -1,12 +1,33 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 /// <summary>
 /// アクティブ（REST でない）敵ユニットを攻撃できる能力のデータ判定。
 /// </summary>
 public static class CardAttackActiveEnemyExtensions
 {
-    /// <summary>カード定義の Permanent AttackActiveEnemyUnit 効果を収集。</summary>
+    /// <summary>カード定義の Permanent AttackActiveEnemyUnit 効果を収集。条件は見ない。</summary>
     public static void CollectPermanentAttackActiveEnemyEffects(CardData card, List<EffectData> results)
+    {
+        CollectPermanentAttackActiveEnemyEffects(card, results, runtimeUnit: null, requireConditionsMet: false);
+    }
+
+    /// <summary>
+    /// フィールド上のユニット向け。発動条件（セット中・トラッシュ枚数など）を満たす Permanent だけ集める。
+    /// </summary>
+    public static void CollectPermanentAttackActiveEnemyEffects(
+        CardData card,
+        List<EffectData> results,
+        CardController runtimeUnit)
+    {
+        CollectPermanentAttackActiveEnemyEffects(card, results, runtimeUnit, requireConditionsMet: true);
+    }
+
+    private static void CollectPermanentAttackActiveEnemyEffects(
+        CardData card,
+        List<EffectData> results,
+        CardController runtimeUnit,
+        bool requireConditionsMet)
     {
         if (card == null || results == null || card.timedEffects == null)
         {
@@ -17,6 +38,11 @@ public static class CardAttackActiveEnemyExtensions
         {
             TimedEffectData timed = card.timedEffects[i];
             if (timed == null || !timed.HasResolvedEffects())
+            {
+                continue;
+            }
+
+            if (requireConditionsMet && !MeetsAttackActiveEnemyActivationConditions(timed, runtimeUnit))
             {
                 continue;
             }
@@ -33,6 +59,42 @@ public static class CardAttackActiveEnemyExtensions
                 }
             }
         }
+    }
+
+    /// <summary>条件なしなら true。条件付きはホストユニットの現在状態で判定する。</summary>
+    private static bool MeetsAttackActiveEnemyActivationConditions(
+        TimedEffectData timed,
+        CardController runtimeUnit)
+    {
+        if (timed == null || !timed.HasActivationConditions())
+        {
+            return true;
+        }
+
+        if (runtimeUnit == null)
+        {
+            return false;
+        }
+
+        BattleGameMain battle = UnityEngine.Object.FindObjectOfType<BattleGameMain>();
+        if (battle != null
+            && battle.TryBuildHighMobilityActivationContext(runtimeUnit, out EffectActivationContext filled)
+            && filled != null)
+        {
+            return EffectActivationEvaluator.AreTimedConditionsMet(timed, filled);
+        }
+
+        EffectActivationContext ctx = new EffectActivationContext(
+            BattleGameMain.PlayerType.Player,
+            runtimeUnit,
+            null,
+            null,
+            null,
+            null,
+            isOwnerTurn: true,
+            mountHostUnit: runtimeUnit,
+            mountedPilot: runtimeUnit.MountedPilot);
+        return EffectActivationEvaluator.AreTimedConditionsMet(timed, ctx);
     }
 
     /// <summary>カード定義に常時（Permanent）のアクティブ攻撃マーカーがあるか。</summary>
@@ -61,7 +123,7 @@ public static class CardAttackActiveEnemyExtensions
 
         if (unit.Data != null)
         {
-            CollectPermanentAttackActiveEnemyEffects(unit.Data, results);
+            CollectPermanentAttackActiveEnemyEffects(unit.Data, results, unit);
         }
 
         CardController pilot = unit.MountedPilot;
@@ -75,7 +137,7 @@ public static class CardAttackActiveEnemyExtensions
 
         if (pilot.Data != null)
         {
-            CollectPermanentAttackActiveEnemyEffects(pilot.Data, results);
+            CollectPermanentAttackActiveEnemyEffects(pilot.Data, results, unit);
         }
     }
 
@@ -134,8 +196,8 @@ public static class CardAttackActiveEnemyExtensions
                 continue;
             }
 
-            // Feature は付与先候補用。攻撃可能敵の条件はステータスのみ。
-            if (!effect.HasAttackActiveEnemyTargetStatFilter())
+            // Feature は付与先候補用。攻撃可能敵の条件はステータスとキーワード。
+            if (!effect.HasAttackActiveEnemyTargetStatFilter() && !effect.requireTargetHasKeywordEffect)
             {
                 return true;
             }

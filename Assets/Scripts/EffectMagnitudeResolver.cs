@@ -79,6 +79,10 @@ public static class EffectMagnitudeResolver
                 return CountOwnerTotalLevelPerEvery(effect, ctx);
             case EffectValueCountKind.TrashCommandCardsWithFeature:
                 return CountTrashCommandCardsWithFeature(effect, ctx);
+            case EffectValueCountKind.TrashUnitCardsWithNameContains:
+                return CountTrashUnitCardsWithNameContains(effect, ctx);
+            case EffectValueCountKind.ObservedCardsWithFeature:
+                return CountObservedCardsWithFeature(effect, ctx);
             case EffectValueCountKind.AliveUnits:
             default:
                 return CountAliveUnits(zone, effect, sourceCard, requireValueCountFeature: true);
@@ -322,6 +326,18 @@ public static class EffectMagnitudeResolver
         return TrashCardQuery.CountCommandCardsWithAnyFeature(trashIds, features);
     }
 
+    /// <summary>トラッシュの、カード名が指定文字列を含むユニットカード枚数。</summary>
+    private static int CountTrashUnitCardsWithNameContains(EffectData effect, EffectActivationContext ctx)
+    {
+        if (effect == null || ctx == null || string.IsNullOrWhiteSpace(effect.valueCountCardNameContains))
+        {
+            return 0;
+        }
+
+        IReadOnlyList<int> trashIds = ResolveTrashIds(ctx, effect.valueCountBoardSide);
+        return TrashCardQuery.CountUnitCardsWithNameContains(trashIds, effect.valueCountCardNameContains);
+    }
+
     /// <summary>トラッシュの〔特徴〕ユニットカード枚数（パイロット／コマンドは含めない）。</summary>
     private static int CountTrashUnitCardsWithFeature(EffectData effect, EffectActivationContext ctx)
     {
@@ -548,5 +564,35 @@ public static class EffectMagnitudeResolver
             && c.Data != null
             && c.Data.IsUnitLike()
             && c.CurrentHp > 0;
+    }
+
+    /// <summary>
+    /// チェーン観測カードのうち、指定 Feature を持つ枚数。
+    /// GD04-116：この効果でトラッシュに置いた〔ミネルバ隊〕だけを数える。
+    /// </summary>
+    private static int CountObservedCardsWithFeature(EffectData effect, EffectActivationContext ctx)
+    {
+        if (ctx == null || ctx.ObservedCards == null || ctx.ObservedCards.Count == 0)
+        {
+            return 0;
+        }
+
+        List<CardFeatureData> features = CollectValueCountFeatures(effect);
+        if (features == null || features.Count == 0)
+        {
+            return 0;
+        }
+
+        int matched = 0;
+        for (int i = 0; i < ctx.ObservedCards.Count; i++)
+        {
+            CardData data = ctx.ObservedCards[i];
+            if (data != null && data.HasAnyFeature(features))
+            {
+                matched++;
+            }
+        }
+
+        return matched;
     }
 }

@@ -143,6 +143,40 @@ public partial class BattleGameMain
         StartCoroutine(HandleRemoteCommandPlayRevealCoroutine(action, commandData, commandName, targetUnit));
     }
 
+    /// <summary>GD04-095：選んだ味方のバトルダメージを、このユニットが受ける受け替えを相手へ送る。</summary>
+    private void SendOnlineTurnBattleDamageRedirectToSourceHost(
+        CardController recipient,
+        CardController protectedUnit,
+        PlayerType side)
+    {
+        if (!IsOnlineBattle() || recipient == null || recipient.Data == null
+            || protectedUnit == null || protectedUnit.Data == null)
+        {
+            return;
+        }
+
+        AssignBattleInstanceIdIfNeeded(recipient);
+        AssignBattleInstanceIdIfNeeded(protectedUnit);
+        string json = OnlineBattleActionPayload.CreateOnActionCommandUsed(
+            recipient.Data.id,
+            (int)side,
+            "OnLink:TurnBattleDamageRedirect",
+            recipient.CurrentCost,
+            recipient.CurrentLevel,
+            protectedUnit.Data.id,
+            includeResourceSnapshot: false,
+            requestId: 0,
+            hostInstanceId: recipient.BattleInstanceId,
+            targetInstanceId: protectedUnit.BattleInstanceId,
+            includeIncomingRedirectBind: true,
+            redirectBattleDamageToSourceHost: true);
+        SendOnlineBattleMessage(EosOnlineBattleMessage.CreateOnActionCommandUsed(json));
+        Debug.Log(
+            $"[RedirectBattleDmg][Online] turn bind sent {protectedUnit.Data.cardName} "
+            + $"inst:{protectedUnit.BattleInstanceId} → {recipient.Data.cardName} "
+            + $"inst:{recipient.BattleInstanceId} side:{side}");
+    }
+
     /// <summary>防御側 GD06-018 の受け替えを攻撃側クライアントへ先に結ぶ。</summary>
     private void SendOnlineIncomingBattleDamageRedirectBind(
         CardController host,
@@ -225,7 +259,14 @@ public partial class BattleGameMain
         _applyingRemoteBattleAction = true;
         try
         {
-            ForceBindIncomingBattleDamageRedirect(host, picked, localOwner);
+            if (action.redirectBattleDamageToSourceHost)
+            {
+                BindTurnBattleDamageRedirectToSourceHost(host, picked, localOwner);
+            }
+            else
+            {
+                ForceBindIncomingBattleDamageRedirect(host, picked, localOwner);
+            }
         }
         finally
         {

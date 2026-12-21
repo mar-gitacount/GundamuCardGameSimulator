@@ -31,7 +31,7 @@ MonoBehaviour:
   sourceTitle: 12
   filterType: 0
   color: 6
-  type: 2
+  type: 6
   battleZones: 0
   attackFlg: 0
   timedEffects:
@@ -47,7 +47,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: cfb2ab1ed8fc3c24a90b31adfb7c53e9, type: 2}
   - {fileID: 11400000, guid: c31d4e5f6a7b8c9d0e1f2a3b4c5d6e7f, type: 2}
   - {fileID: 11400000, guid: d32e4f5a6b7c8d9e0f1a2b3c4d5e6f70, type: 2}
-  pilotIds: []
+  pilotIds:
+  - {fileID: 11400000, guid: 4c4aa2ca7f654198bd5de9ea5b6823eb, type: 2}
   link: []
   pilotMountOnPilotMountedSource: 0
   pilotMountOnPilotMountedOrder: 1

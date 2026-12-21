@@ -46,7 +46,7 @@ MonoBehaviour:
   - timing: 12
     activationConditions: []
     requireChainObservationContext: 0
-    effectsName: MarkAllyMafty_EnemyKillWatch
+    effectsName: MarkAllyUnit_DealtBattleDamageDestroyLv5OrLess_UntilEOT
     effects: []
     activationCost: 0
     oncePerTurn: 0
@@ -54,11 +54,11 @@ MonoBehaviour:
   - timing: 19
     activationConditions: []
     requireChainObservationContext: 0
-    effectsName: DestroyBattlingEnemy_OnDealBattleDamage
+    effectsName: DestroyDamagedEnemy_Lv5OrLess_AfterBattleDamage
     effects: []
     activationCost: 0
     oncePerTurn: 0
-    observedUnitTriggerKind: -1
+    observedUnitTriggerKind: 4
   features: []
   pilotIds: []
   link: []

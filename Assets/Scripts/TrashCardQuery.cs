@@ -229,6 +229,33 @@ public static class TrashCardQuery
         return count;
     }
 
+    /// <summary>
+    /// ユニットカード（Unit / UnitToken）のうち、カード名が nameContains を含む枚数。
+    /// パイロット／コマンドは含めない。
+    /// </summary>
+    public static int CountUnitCardsWithNameContains(IReadOnlyList<int> trashCardIds, string nameContains)
+    {
+        if (trashCardIds == null || trashCardIds.Count == 0 || string.IsNullOrWhiteSpace(nameContains))
+        {
+            return 0;
+        }
+
+        string needle = nameContains.Trim();
+        int count = 0;
+        for (int i = 0; i < trashCardIds.Count; i++)
+        {
+            CardData data = ResolveCardData(trashCardIds[i]);
+            if (data == null || !data.IsUnitLike() || !CardNameContainsMatcher.Matches(data.cardName, needle))
+            {
+                continue;
+            }
+
+            count++;
+        }
+
+        return count;
+    }
+
     /// <summary>指定 Feature（OR）のいずれかを持つカード枚数。</summary>
     public static int CountByAnyFeature(IReadOnlyList<int> trashCardIds, IReadOnlyList<CardFeatureData> features)
     {

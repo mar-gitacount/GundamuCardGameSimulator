@@ -256,7 +256,9 @@ public partial class BattleGameMain
             requestId,
             deferred.SimultaneousReveal,
             defenderDeployedBaseHpAfter,
-            baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId());
+            baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId(),
+            attackerHp: attacker.CurrentHp,
+            includeAttackerHp: true);
         string attackMessage = EosOnlineBattleMessage.CreateAttack(attackPayload);
         int attackBytes = System.Text.Encoding.UTF8.GetByteCount(attackMessage);
         bool attackSent = SendOnlineBattleMessage(attackMessage);
