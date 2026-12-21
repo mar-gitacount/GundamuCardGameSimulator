@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 6kira yamato
   m_EditorClassIdentifier: 
   id: 6
-  gcgOfficialId: 
+  gcgOfficialId: ST04-010
   cardName: "\u30AD\u30E9\u30E4\u30DE\u30C8"
   cost: 1
   level: 4
@@ -127,5 +127,9 @@ MonoBehaviour:
   isRepair: 0
   repairAmount: 0
   notUsedOnline: 0
-  hideFromCardList: 1
+  hideFromCardList: 0
   cannotMountPilot: 0
+  gcgId:
+    setKind: 1
+    setNumber: 4
+    cardNumber: 10

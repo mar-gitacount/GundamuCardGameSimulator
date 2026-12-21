@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 78kira yamato 1
   m_EditorClassIdentifier: 
   id: 78
-  gcgOfficialId: ST04-010
+  gcgOfficialId: 
   cardName: "\u30AD\u30E9\u30E4\u30DE\u30C8"
   cost: 1
   level: 5
@@ -68,7 +68,3 @@ MonoBehaviour:
   notUsedOnline: 0
   hideFromCardList: 1
   cannotMountPilot: 0
-  gcgId:
-    setKind: 1
-    setNumber: 4
-    cardNumber: 10
