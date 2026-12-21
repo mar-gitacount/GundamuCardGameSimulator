@@ -19,6 +19,7 @@ public class CardDatabase : MonoBehaviour
         CardFeatureRegistry.EnsureLoaded();
         CardPilotIdRegistry.EnsureLoaded();
         NamedEffectSetRegistry.EnsureLoaded();
+        KeywordEffectRegistry.EnsureLoaded();
         cardDict = new Dictionary<int, CardData>();
         LoadAllCards();
         // foreach (var card in cardList)

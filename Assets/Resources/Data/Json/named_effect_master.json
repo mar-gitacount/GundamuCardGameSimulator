@@ -12001,14 +12001,13 @@
         },
         {
             "effectSetName": "IncomingReduction2_AllyZaftLink_UntilEOT",
-            "displayName": "〔ザフト〕リンク味方の次のダメージ2軽減",
+            "displayName": "【リンク時】〔ザフト〕のリンク味方1体：このターン次に受けるダメージを2軽減",
             "effects": [
                 {
-                    "type": 2,
+                    "type": 92,
                     "value": 2,
                     "target": 1,
                     "selectionMode": 1,
-                    "statTarget": 7,
                     "duration": 1,
                     "targetFeatureId": 3,
                     "requireTargetIsLinked": true
@@ -12197,7 +12196,7 @@
         },
         {
             "effectSetName": "OptionalDamage2_EnemyAndSelf",
-            "displayName": "敵1つと自身に2ダメージしてもよい",
+            "displayName": "【セット中】【アタック時】相手ユニット1つを選んでもよい。それと自身に2ダメージ",
             "effects": [
                 {
                     "type": 0,
@@ -12574,7 +12573,7 @@
         },
         {
             "effectSetName": "Exile7Vulture_ThenDestroyEnemyLv8OrLess",
-            "displayName": "〔バルトール〕7枚除外。そうしたならLv8以下の敵/ベースを破壊",
+            "displayName": "〔バルチャー〕7枚除外。そうしたならLv8以下の敵ユニット/ベース/EXベースを破壊",
             "effects": [
                 {
                     "type": 21,
@@ -12594,19 +12593,22 @@
                     "targetUnitFilterStat": 3,
                     "targetUnitStatCompareOp": 3,
                     "targetUnitStatCompareValue": 8,
-                    "filterTargetAsUnitOrPilot": false
+                    "filterTargetAsUnitOrPilot": false,
+                    "allowEnemyUnitOrBaseTarget": true,
+                    "forbidSkipUnitPick": true
                 }
             ]
         },
         {
             "effectSetName": "AttackActiveEnemy_IfTrash7_DuringPair",
-            "displayName": "キーワード持ちアクティブ敵を攻撃可",
+            "displayName": "キーワード効果を持つアクティブの相手ユニットを攻撃可",
             "effects": [
                 {
                     "type": 12,
                     "value": 0,
                     "target": 0,
-                    "duration": 0
+                    "duration": 0,
+                    "requireTargetHasKeywordEffect": true
                 }
             ]
         },
@@ -12624,22 +12626,39 @@
             ]
         },
         {
+            "effectSetName": "DestroyLv5OrLessBattlingEnemy_DuringLink_OnDealBattleDamage",
+            "displayName": "【リンク中】Lv.5以下の相手ユニットにバトルダメージを与えたら破壊",
+            "effects": [
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 0,
+                    "resolveAfterDealtBattleDamage": true,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5
+                }
+            ]
+        },
+        {
             "effectSetName": "DebuffEnemyLv6OrLessAp_PerVirtueInTrash",
-            "displayName": "Lv6以下の敵APをトラッシュのガンダムヴァーチェ名の枚数だけ下げる",
+            "displayName": "Lv6以下の敵APをトラッシュのガンダムヴァーチェ名ユニット枚数だけ下げる",
             "effects": [
                 {
                     "type": 3,
                     "value": 1,
                     "target": 2,
                     "selectionMode": 1,
+                    "statTarget": 0,
                     "duration": 1,
                     "targetUnitFilterStat": 3,
                     "targetUnitStatCompareOp": 3,
                     "targetUnitStatCompareValue": 6,
                     "valueMode": 1,
                     "valueCountBoardSide": 4,
-                    "valueCountKind": 8,
-                    "targetCardNameContains": "Gundam Virtue"
+                    "valueCountKind": 13,
+                    "valueCountCardNameContains": "ガンダムヴァーチェ"
                 }
             ]
         },
@@ -13475,7 +13494,7 @@
         },
         {
             "effectSetName": "RedirectIncomingBattleDamage_AllyMinerva_UntilEOT",
-            "displayName": "〔ミネルバ隊〕のバトルダメージをこのユニットへ",
+            "displayName": "【リンク時】〔ミネルバ隊〕の味方1体が受けるバトルダメージをこのユニットが受ける",
             "effects": [
                 {
                     "type": 70,
@@ -13483,7 +13502,8 @@
                     "target": 1,
                     "selectionMode": 1,
                     "duration": 1,
-                    "targetFeatureId": 31
+                    "targetFeatureId": 31,
+                    "redirectBattleDamageToSourceHost": true
                 }
             ]
         },
@@ -13542,7 +13562,7 @@
         },
         {
             "effectSetName": "MillTop2_ThenDamageEnemyAp4OrLess_PerMinervaMilled",
-            "displayName": "山札上2枚トラッシュ。〔ミネルバ隊〕の枚数だけAP4以下の敵にダメージ",
+            "displayName": "【メイン】山札上2枚をトラッシュ。置いた〔ミネルバ隊〕の数だけAP4以下の敵にダメージ",
             "effects": [
                 {
                     "type": 19,
@@ -13559,7 +13579,9 @@
                     "targetUnitStatCompareOp": 3,
                     "targetUnitStatCompareValue": 4,
                     "valueMode": 1,
-                    "valueCountKind": 7
+                    "valueCountKind": 14,
+                    "valueCountFeatureId": 31,
+                    "requireChainObservationContext": true
                 }
             ]
         },
@@ -13961,6 +13983,108 @@
                             "cardNameContains": "Burning Gundam"
                         }
                     ]
+                }
+            ]
+        },
+        {
+            "effectSetName": "MarkAllyUnit_DealtBattleDamageDestroyLv5OrLess_UntilEOT",
+            "displayName": "【メイン】味方ユニット1体を選ぶ（このターン中、バトルダメージでLv5以下の敵を破壊）",
+            "effects": [
+                {
+                    "type": 28,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "observedUnitTriggerKind": 4
+                }
+            ]
+        },
+        {
+            "effectSetName": "DestroyDamagedEnemy_Lv5OrLess_AfterBattleDamage",
+            "displayName": "バトルダメージ後：Lv5以下のダメージ対象を破壊",
+            "effects": [
+                {
+                    "type": 18,
+                    "value": 1,
+                    "target": 2,
+                    "selectionMode": 0,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 5,
+                    "resolveAfterDealtBattleDamage": true
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnLink_GrantCbDamagedEnemyBlockerLock_UntilEOT",
+            "displayName": "リンク時：このターン中、〔CB〕の味方すべてはアタック中にダメージを受けた相手がブロッカーを発動できない",
+            "effects": [
+                {
+                    "type": 94,
+                    "value": 1,
+                    "target": 3,
+                    "selectionMode": -1,
+                    "duration": 1,
+                    "targetFeatureId": 25
+                }
+            ]
+        },
+        {
+            "effectSetName": "OnPilotMounted_GrantAttackDeal1_UntilEOT",
+            "displayName": "セット時：このターン中、このユニットはアタック時に相手ユニット1体へ1ダメージ",
+            "effects": [
+                {
+                    "type": 93,
+                    "value": 1,
+                    "target": 0,
+                    "selectionMode": -1,
+                    "duration": 1
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAlly1to2_Ap1_UntilEOT_ThenDraw1_IfOwnerUnits3Plus",
+            "displayName": "味方1～2体をこのターン中AP+1。その後、自分のユニットが3体以上なら1枚ドロー",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 5,
+                    "statTarget": 0,
+                    "selectMinCount": 1,
+                    "selectMaxCount": 2,
+                    "duration": 1
+                },
+                {
+                    "type": 1,
+                    "value": 1,
+                    "target": 5,
+                    "selectionMode": 0,
+                    "effectActivationConditions": [
+                        {
+                            "boardSide": 0,
+                            "checkKind": 1,
+                            "minimumCount": 3
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAlly2_Ap1_UntilEOT",
+            "displayName": "味方2体をこのターン中AP+1",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 5,
+                    "statTarget": 0,
+                    "selectMinCount": 2,
+                    "selectMaxCount": 2,
+                    "duration": 1
                 }
             ]
         }

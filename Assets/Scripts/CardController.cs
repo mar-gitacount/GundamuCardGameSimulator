@@ -21,6 +21,7 @@ public class CardController : MonoBehaviour,IPointerClickHandler
 
     /// <summary>次に受けるバトルダメージの軽減（このターン、1回で消費）。</summary>
     private int _nextBattleDamageReduction;
+    private int _nextIncomingDamageReduction;
 
     /// <summary>パイロット搭乗時の AllyAllUnits 永続バフを、後から配備された味方ユニットにも適用するためのオーラ定義。</summary>
     public struct PilotMountAllyFieldAuraEntry
@@ -467,6 +468,46 @@ public class CardController : MonoBehaviour,IPointerClickHandler
     public void ClearAttackActiveEnemyUntilEndOfTurnGrants()
     {
         _attackActiveEnemyUntilEndOfTurnGrants.Clear();
+    }
+
+    /// <summary>GD07-098：このターン中、【アタック時】相手ユニット1体へ1ダメージ。</summary>
+    private bool _grantedAttackDeal1UntilEndOfTurn;
+
+    public bool HasGrantedAttackDeal1UntilEndOfTurn => _grantedAttackDeal1UntilEndOfTurn;
+
+    public void GrantAttackDeal1UntilEndOfTurn()
+    {
+        if (Data == null || !Data.IsUnitLike())
+        {
+            return;
+        }
+
+        _grantedAttackDeal1UntilEndOfTurn = true;
+    }
+
+    public void ClearGrantedAttackDeal1UntilEndOfTurn()
+    {
+        _grantedAttackDeal1UntilEndOfTurn = false;
+    }
+
+    /// <summary>GD07-039：このターン中、このユニットのアタック中はダメージを受けた相手が《ブロッカー》を発動できない。</summary>
+    private bool _damagedEnemyBlockerLockUntilEndOfTurn;
+
+    public bool HasDamagedEnemyBlockerLockUntilEndOfTurn => _damagedEnemyBlockerLockUntilEndOfTurn;
+
+    public void GrantDamagedEnemyBlockerLockUntilEndOfTurn()
+    {
+        if (Data == null || !Data.IsUnitLike())
+        {
+            return;
+        }
+
+        _damagedEnemyBlockerLockUntilEndOfTurn = true;
+    }
+
+    public void ClearDamagedEnemyBlockerLockUntilEndOfTurn()
+    {
+        _damagedEnemyBlockerLockUntilEndOfTurn = false;
     }
 
     /// <summary>AttackActiveEnemyUnit（UntilEndOfBattle）のランタイム付与（効果定義ごとに保持）。</summary>
@@ -1258,6 +1299,13 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         RefreshBattleStatOverlay(force: true);
     }
 
+    /// <summary>効果ダメージ直後に HP 表示を更新する。</summary>
+    public void RefreshBattleStatOverlayAfterEffectDamage()
+    {
+        RefreshBattleStatOverlay(force: true);
+        BringBattleStatOverlayToFront();
+    }
+
     /// <summary>効果等で付与されるターン終了リペア量（isRepair 定義に加算）。</summary>
     private int _turnEndRepairBonus;
 
@@ -1406,6 +1454,7 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         incomingDamageReductionModifiers.Clear();
         battleDamageFromEnemyUnitReductionModifiers.Clear();
         _nextBattleDamageReduction = 0;
+        _nextIncomingDamageReduction = 0;
         _pilotMountAllyFieldAuras.Clear();
         MountedPilot = null;
         MountedUnit = null;
@@ -1430,6 +1479,8 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         WasDeployedFromTrash = false;
         HasPilotMountedThisTurn = false;
         _copiedBlockerUntilEndOfTurn = false;
+        _grantedAttackDeal1UntilEndOfTurn = false;
+        _damagedEnemyBlockerLockUntilEndOfTurn = false;
         _copiedGrantedFirstStrike = false;
         _copiedGrantedHighMobility = false;
         _copiedGrantedBreachAmount = 0;
@@ -2011,9 +2062,40 @@ public class CardController : MonoBehaviour,IPointerClickHandler
         if (duration == EffectDuration.UntilEndOfTurn)
         {
             _nextBattleDamageReduction = 0;
+            _nextIncomingDamageReduction = 0;
         }
 
         RefreshBattleStatOverlay(force: true);
+    }
+
+    /// <summary>次に受けるダメージを amount 軽減する予約を足す。戦闘・効果の両方。</summary>
+    public void AddNextIncomingDamageReduction(int amount)
+    {
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        _nextIncomingDamageReduction += amount;
+    }
+
+    /// <summary>
+    /// 予約済みの次ダメージ軽減をこの1回に使い、減らしたあとのダメージを返す。
+    /// ダメージが0以下なら予約は残す。
+    /// </summary>
+    public int ConsumeNextIncomingDamageReduction(int damage)
+    {
+        if (damage <= 0 || _nextIncomingDamageReduction <= 0)
+        {
+            return damage;
+        }
+
+        int before = damage;
+        int reduced = Mathf.Max(0, damage - _nextIncomingDamageReduction);
+        _nextIncomingDamageReduction = 0;
+        Debug.Log(
+            $"[NextIncomingDmg] {Data?.cardName}(id:{Data?.id}) {before} → {reduced}");
+        return reduced;
     }
 
     /// <summary>次のバトルダメージを amount 軽減する予約を足す。</summary>

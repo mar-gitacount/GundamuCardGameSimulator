@@ -1,0 +1,53 @@
+{
+    "keywords": [
+        {
+            "id": 1,
+            "keywordKey": "Repair",
+            "displayNameJa": "リペア",
+            "displayNameEn": "Repair",
+            "symbol": "《リペア》"
+        },
+        {
+            "id": 2,
+            "keywordKey": "Breach",
+            "displayNameJa": "突破",
+            "displayNameEn": "Breach",
+            "symbol": "《突破》"
+        },
+        {
+            "id": 3,
+            "keywordKey": "FirstStrike",
+            "displayNameJa": "先制攻撃",
+            "displayNameEn": "First Strike",
+            "symbol": "《先制攻撃》"
+        },
+        {
+            "id": 4,
+            "keywordKey": "Support",
+            "displayNameJa": "援護",
+            "displayNameEn": "Support",
+            "symbol": "《援護》"
+        },
+        {
+            "id": 5,
+            "keywordKey": "HighMobility",
+            "displayNameJa": "高機動",
+            "displayNameEn": "High-Maneuver",
+            "symbol": "《高機動》"
+        },
+        {
+            "id": 6,
+            "keywordKey": "Suppress",
+            "displayNameJa": "制圧",
+            "displayNameEn": "Suppression",
+            "symbol": "《制圧》"
+        },
+        {
+            "id": 7,
+            "keywordKey": "Blocker",
+            "displayNameJa": "ブロッカー",
+            "displayNameEn": "Blocker",
+            "symbol": "《ブロッカー》"
+        }
+    ]
+}

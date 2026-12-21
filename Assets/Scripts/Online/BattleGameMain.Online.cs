@@ -1297,6 +1297,46 @@ public partial class BattleGameMain
         });
     }
 
+    /// <summary>GD07-098 のアタック時1ダメージ付与を相手クライアントへ同期する。</summary>
+    private void QueueOnlineGrantAttackDeal1UntilEndOfTurn(CardController target)
+    {
+        QueueOnlineGd07TurnGrant(target, OnlineBattleEffectSyncPayload.ChangeKindGrantAttackDeal1UntilEndOfTurn);
+    }
+
+    /// <summary>GD07-039 のダメージ済みブロッカー封じを相手クライアントへ同期する。</summary>
+    private void QueueOnlineGrantDamagedEnemyBlockerLockUntilEndOfTurn(CardController target)
+    {
+        QueueOnlineGd07TurnGrant(target, OnlineBattleEffectSyncPayload.ChangeKindGrantDamagedEnemyBlockerLockUntilEndOfTurn);
+    }
+
+    private void QueueOnlineGd07TurnGrant(CardController target, string changeKind)
+    {
+        if (!IsOnlineBattle() || _applyingRemoteBattleAction || target == null || string.IsNullOrEmpty(changeKind))
+        {
+            return;
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            BeginOnlineEffectSyncBatch(PlayerType.Player);
+        }
+
+        if (!_onlineEffectSyncActive)
+        {
+            Debug.LogWarning(
+                $"[EffectSync] GD07 turn grant queue skipped (batch inactive) "
+                + $"kind={changeKind} unit={FormatOnlineEffectSyncUnit(target)}");
+            return;
+        }
+
+        AssignBattleInstanceIdIfNeeded(target);
+        TryQueueOnlineUnitTargetChange(target, new OnlineBattleUnitEffectChange
+        {
+            changeKind = changeKind,
+            duration = (int)EffectDuration.UntilEndOfTurn
+        });
+    }
+
     /// <summary>このターン中の《ブロッカー》付与を相手クライアントへ同期する（相手盤面のユニット含む）。</summary>
     private void QueueOnlineGrantBlockerUntilEndOfTurn(CardController target)
     {
@@ -2346,12 +2386,15 @@ public partial class BattleGameMain
             ClearBreachUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearSuppressUntilEndOfTurnGrantsForAllInPlayUnits();
             ClearCopiedKeywordsUntilEndOfTurnForAllInPlayUnits();
+            ClearGd07TurnGrantsForAllInPlayUnits();
+            ClearTurnBattleDamageRedirects();
             ClearPreventAllyDestroyByEnemyEffectUntilEot();
             ClearShieldAreaEnemyEffectDamageReduction(OpponentSide(endingTurnSide));
             ClearAllOwnerDrewWithEffectThisTurn();
             ClearGd04069UnitEffectPayments();
             ClearGd04100UsesThisTurn();
             ClearGd04129UsesThisTurn();
+            ClearObservedUnitWatches();
             DumpTurnResourceUsageLogs(endingTurnSide, "end turn (remote)");
 
             currentPlayerType = PlayerType.Player;
@@ -2742,7 +2785,9 @@ public partial class BattleGameMain
                 directAttackWin,
                 ConsumeOnlineBrokenShieldCardIdsForAttackNotify(),
                 defenderDeployedBaseHpAfter: defenderDeployedBaseHpAfter,
-                baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId())));
+                baseOnDestroyedRequestId: ConsumePendingDeployedBaseOnDestroyedRequestId(),
+                attackerHp: attacker.CurrentHp,
+                includeAttackerHp: true)));
     }
 
     private void NotifyLocalUnitAttackResolved(
@@ -2851,6 +2896,19 @@ public partial class BattleGameMain
         if (attacker != null)
         {
             CommitUnitAttackDeclaration(attacker, PlayerType.Enemy);
+            // OnAttack の自身ダメージ等。EffectSync が遅れてもシールド攻撃結果で HP を合わせる。
+            if (action.includeAttackerHp)
+            {
+                attacker.SetCurrentHpForSync(action.attackerHp);
+                Debug.Log(
+                    $"[OnlineBattle] Remote shield attack attacker HP sync "
+                    + $"{attacker.Data?.cardName} hpAfter={action.attackerHp}");
+                if (attacker.CurrentHp <= 0)
+                {
+                    ApplyRemoteUnitRemovedFromField(attacker);
+                    attacker = null;
+                }
+            }
         }
 
         if (_armedInterventionIgnoreRemoteShieldAttack
@@ -3246,6 +3304,8 @@ public partial class BattleGameMain
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindForceDestinedAttackTarget
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindIgnoreEnemyUnitEffectDamageUntilEndOfTurn
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindGrantBlockerUntilEndOfTurn
+            || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindGrantAttackDeal1UntilEndOfTurn
+            || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindGrantDamagedEnemyBlockerLockUntilEndOfTurn
             || change.changeKind == OnlineBattleEffectSyncPayload.ChangeKindSkipNextStartPhaseActive;
     }
 
@@ -3638,6 +3698,28 @@ public partial class BattleGameMain
 
                     Debug.Log(
                         $"[EffectSync][ApplyGrantBlockerUntilEndOfTurn] #{i} "
+                        + $"unit={FormatOnlineEffectSyncUnit(unit)}");
+                    break;
+
+                case OnlineBattleEffectSyncPayload.ChangeKindGrantAttackDeal1UntilEndOfTurn:
+                    if (unit != null && unit.Data != null && unit.Data.IsUnitLike() && unit.CurrentHp > 0)
+                    {
+                        unit.GrantAttackDeal1UntilEndOfTurn();
+                    }
+
+                    Debug.Log(
+                        $"[EffectSync][ApplyGrantAttackDeal1UntilEndOfTurn] #{i} "
+                        + $"unit={FormatOnlineEffectSyncUnit(unit)}");
+                    break;
+
+                case OnlineBattleEffectSyncPayload.ChangeKindGrantDamagedEnemyBlockerLockUntilEndOfTurn:
+                    if (unit != null && unit.Data != null && unit.Data.IsUnitLike() && unit.CurrentHp > 0)
+                    {
+                        unit.GrantDamagedEnemyBlockerLockUntilEndOfTurn();
+                    }
+
+                    Debug.Log(
+                        $"[EffectSync][ApplyGrantDamagedEnemyBlockerLockUntilEndOfTurn] #{i} "
                         + $"unit={FormatOnlineEffectSyncUnit(unit)}");
                     break;
 

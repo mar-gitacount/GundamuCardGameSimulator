@@ -30,12 +30,13 @@ public partial class BattleGameMain
             yield break;
         }
 
-        CardGameRule rule = cardGameRule;
+        PlayerType drawOwner = ResolveDrawRecipient(ownerType, effect);
+        CardGameRule rule = drawOwner == PlayerType.Player ? cardGameRule : enemyCardGameRule;
         List<CardData> drawnCards = new List<CardData>(magnitude);
         BeginOnlineEffectSyncBatch(ownerType);
         for (int i = 0; i < magnitude; i++)
         {
-            CardController drawn = CardAddtoHandAndReturn(rule, ownerType);
+            CardController drawn = CardAddtoHandAndReturn(rule, drawOwner);
             if (drawn == null || drawn.Data == null)
             {
                 break;
@@ -45,7 +46,8 @@ public partial class BattleGameMain
         }
 
         FlushOnlineEffectSyncBatch();
-        NoteEffectDrawResolved(ownerType, drawnCards.Count);
+        NoteEffectDrawResolved(drawOwner, drawnCards.Count);
+        NoteOnDestroyedWaiterDrawIfNeeded(drawOwner, drawnCards.Count);
         Debug.Log($"[Effect] Draw x{drawnCards.Count} (reveal) by cardId:{sourceCard?.Data?.id}");
 
         if (drawnCards.Count == 0)

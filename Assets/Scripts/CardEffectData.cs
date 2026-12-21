@@ -608,7 +608,23 @@ public enum EffectType
     /// 味方・相手のどちらが配備しても適用する。ApplyEffect はマーカーのみ。
     /// GD04-022 キケロガ（MS形態）（GQ）。
     /// </summary>
-    ForceNonTokenLowLevelUnitsDeployRested
+    ForceNonTokenLowLevelUnitsDeployRested,
+    /// <summary>
+    /// 対象ユニットが次に受けるダメージを value 軽減する（このターン中、1回だけ）。
+    /// 戦闘ダメージと効果ダメージの両方に使う。ターン終了で未使用分は消える。
+    /// GD04-093 レイ・ザ・バレル。
+    /// </summary>
+    GrantNextIncomingDamageReduction,
+    /// <summary>
+    /// 対象ユニットに、このターン中【アタック時】相手ユニット1体へ1ダメージを付与する。
+    /// GD07-098 刹那・F・セイエイの【セット時】。
+    /// </summary>
+    GrantAttackDeal1UntilEndOfTurn,
+    /// <summary>
+    /// 対象ユニットに、このターン中「このユニットがアタックしている間、ダメージを受けている相手ユニットは《ブロッカー》を発動できない」を付与する。
+    /// GD07-039 ダブルオーガンダムの【リンク時】。
+    /// </summary>
+    GrantDamagedEnemyBlockerLockUntilEndOfTurn
 }
 
 /// <summary><see cref="EffectType.ChooseOne"/> の選択肢1本。</summary>
@@ -892,7 +908,12 @@ public enum EffectStatTarget
     /// 相手ユニットからのバトルダメージ軽減（Buff。value=軽減量）。
     /// 効果ダメージには適用しない（ST11-012 ロニ・ガーベイ等）。
     /// </summary>
-    BattleDamageFromEnemyUnitReduction
+    BattleDamageFromEnemyUnitReduction,
+    /// <summary>
+    /// 次に受けるダメージの軽減予約。戦闘・効果のどちらも1回だけ減らす。
+    /// GD04-093 レイ・ザ・バレル。オンライン同期でも使う。
+    /// </summary>
+    NextIncomingDamageReduction
 }
 
 /// <summary>バウンス等の対象ユニット絞り込みに使うステータス（実効値で比較）。</summary>
@@ -1424,7 +1445,18 @@ public enum EffectValueCountKind
     /// 同名でも1枚ずつ数える。パイロット単体は含めない。CommandPilot はコマンドとして数える。
     /// GD04-075 ジンクス。
     /// </summary>
-    TrashCommandCardsWithFeature
+    TrashCommandCardsWithFeature,
+    /// <summary>
+    /// 指定トラッシュのユニットカードのうち、カード名が valueCountCardNameContains を含む枚数。
+    /// GD04-057 ガンダムナドレ。「ガンダムヴァーチェ」を含むユニットカード。
+    /// </summary>
+    TrashUnitCardsWithNameContains,
+    /// <summary>
+    /// 直前チェーンで観測したカード（MillTopToTrash 等）のうち、
+    /// valueCountFeature / valueCountFeatureId を持つ枚数。
+    /// GD04-116 頼れる兄貴分。「この効果で置いた〔ミネルバ隊〕のカードと同じ数」。
+    /// </summary>
+    ObservedCardsWithFeature
 }
 
 [Serializable]
@@ -1557,6 +1589,12 @@ public static class CardNameContainsMatcher
                 || unitName.IndexOf("アドバルーン", System.StringComparison.Ordinal) >= 0;
         }
 
+        if (IsGundamVirtueNeedle(needle))
+        {
+            return unitName.IndexOf("Gundam Virtue", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || unitName.IndexOf("ガンダムヴァーチェ", System.StringComparison.Ordinal) >= 0;
+        }
+
         if (IsAwakenedPotentialNeedle(needle))
         {
             return unitName.IndexOf("Awakened Potential", System.StringComparison.OrdinalIgnoreCase) >= 0
@@ -1617,6 +1655,12 @@ public static class CardNameContainsMatcher
         return trimmed.IndexOf("Gundam Lfrith", System.StringComparison.OrdinalIgnoreCase) >= 0
             || trimmed.IndexOf("ガンダム・ルブリス", System.StringComparison.Ordinal) >= 0
             || trimmed.IndexOf("ガンダムルブリス", System.StringComparison.Ordinal) >= 0;
+    }
+
+    private static bool IsGundamVirtueNeedle(string needle)
+    {
+        return needle.IndexOf("Gundam Virtue", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || needle.IndexOf("ガンダムヴァーチェ", System.StringComparison.Ordinal) >= 0;
     }
 
     private static bool IsMasterGundamNeedle(string needle)
@@ -1787,6 +1831,9 @@ public class EffectData
     [Tooltip("MultiplyByBoardCount の上限（0 で上限なし）。")]
     public int valueScaleMaximum;
 
+    [Tooltip("TrashUnitCardsWithNameContains: トラッシュのユニットカード名に含む文字列。空なら0枚。")]
+    public string valueCountCardNameContains;
+
     [Tooltip("（未使用）AddShieldToHand はシールドゾーン先頭の実カードを手札へ移す。")]
     public int shieldTokenCardId;
 
@@ -1863,6 +1910,16 @@ public class EffectData
         "true のとき味方の配備ベースもバトルゾーン対象に含める（ユニット1つ／ベース1つ。GD02-120 等）。"
         + " Feature 条件があればベースにも適用する。")]
     public bool allowFriendlyDeployedBaseTarget;
+
+    [Tooltip(
+        "true のとき相手のユニットに加え、配備ベースと EX ベースも選べる"
+        + "（ユニット1つ／ベース1つ。GD04-049 等）。Lv 条件はベースにも適用する。")]
+    public bool allowEnemyUnitOrBaseTarget;
+
+    [Tooltip(
+        "true のとき AttackActiveEnemyUnit の攻撃先は、keyword_effect_master.json のいずれかの"
+        + "キーワード効果を持つ ACTIVE 敵に限る（GD04-051 等）。")]
+    public bool requireTargetHasKeywordEffect;
 
     [Tooltip("true のとき双方の配備ベースと EX ベースにダメージ（GD03-041 パトゥーリア等）。シールドには波及しない。")]
     public bool damageAllDeployedBases;
@@ -2089,6 +2146,12 @@ public class EffectData
 
     [Tooltip("true のときリンク中（Link 条件を満たすパイロット搭乗中）のユニットのみ対象。")]
     public bool requireTargetIsLinked;
+
+    [Tooltip(
+        "RedirectIncomingBattleDamage: true のとき、選んだ味方ユニットが受けるバトルダメージを"
+        + "効果源ユニットが代わりに受ける（GD04-095 ルナマリア・ホーク）。"
+        + "未指定は従来どおり、効果源が受けるバトルダメージを選んだカードへ移す。")]
+    public bool redirectBattleDamageToSourceHost;
 
     [Tooltip("true のときリンクユニット以外のみ対象（GD02-107 オールレンジ攻撃等）。")]
     public bool requireTargetIsNotLinked;
@@ -2376,6 +2439,12 @@ public static class EffectDataExtensions
         return effect != null && effect.allowFriendlyDeployedBaseTarget;
     }
 
+    /// <summary>相手ユニットに加え、配備ベースと EX ベースも選べる（GD04-049 等）。</summary>
+    public static bool AllowsEnemyUnitOrBaseAsBattleTarget(this EffectData effect)
+    {
+        return effect != null && effect.allowEnemyUnitOrBaseTarget;
+    }
+
     /// <summary>UI 用。Unit/Pilot OR・単一種・未指定の表示ラベル。</summary>
     public static string FormatTargetCardTypeFilterLabel(this EffectData effect)
     {
@@ -2619,6 +2688,11 @@ public static class EffectDataExtensions
         CardController attacker)
     {
         if (effect == null || targetUnit == null || targetUnit.Data == null || !targetUnit.Data.IsUnitLike())
+        {
+            return false;
+        }
+
+        if (effect.requireTargetHasKeywordEffect && !targetUnit.HasAnyRegisteredKeywordEffect())
         {
             return false;
         }
@@ -2897,7 +2971,17 @@ public static class EffectDataExtensions
             return true;
         }
 
-        if (!unit.Data.IsUnitLike())
+        // GD04-049 等: 相手配備ベースはユニット扱いにせず、以降の Lv 条件だけ適用する。
+        bool allowEnemyDeployedBase = effect.AllowsEnemyUnitOrBaseAsBattleTarget()
+            && unit.Data.type == Type.Base;
+        if (allowEnemyDeployedBase)
+        {
+            if (unit.CurrentHp <= 0)
+            {
+                return false;
+            }
+        }
+        else if (!unit.Data.IsUnitLike())
         {
             return false;
         }
@@ -3597,6 +3681,14 @@ public static class EffectDataExtensions
                 return false;
             }
 
+            return true;
+        }
+
+        // GD04-049 等: 相手ユニット／ベース破壊。Lv 条件は FilterTargetsByUnitCondition で適用する。
+        if (effect.AllowsEnemyUnitOrBaseAsBattleTarget()
+            && unit.Data.type == Type.Base
+            && unit.CurrentHp > 0)
+        {
             return true;
         }
 
@@ -4488,7 +4580,8 @@ public static class TimedEffectDataExtensions
         if (timed.IsPrintedKeywordMarkerBlock()
             || timed.IsReplaceFriendlyBaseRestWithSelfMarkerBlock()
             || timed.IsAttackRequiresOwnerFeatureDeployThisTurnMarkerBlock()
-            || timed.IsForceNonTokenLowLevelDeployRestedMarkerBlock())
+            || timed.IsForceNonTokenLowLevelDeployRestedMarkerBlock()
+            || timed.IsPermanentAttackActiveEnemyMarkerBlock())
         {
             return false;
         }
@@ -4573,6 +4666,36 @@ public static class TimedEffectDataExtensions
             }
 
             if (effect.type != EffectType.ForceNonTokenLowLevelUnitsDeployRested)
+            {
+                return false;
+            }
+
+            any = true;
+        }
+
+        return any;
+    }
+
+    /// <summary>常時のアクティブ攻撃マーカー。配備時ワンショットにはしない（GD04-051 等）。</summary>
+    public static bool IsPermanentAttackActiveEnemyMarkerBlock(this TimedEffectData timed)
+    {
+        if (timed == null || !timed.HasResolvedEffects())
+        {
+            return false;
+        }
+
+        IReadOnlyList<EffectData> resolved = timed.GetResolvedEffects();
+        bool any = false;
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            EffectData effect = resolved[i];
+            if (effect == null)
+            {
+                continue;
+            }
+
+            if (effect.type != EffectType.AttackActiveEnemyUnit
+                || effect.duration != EffectDuration.Permanent)
             {
                 return false;
             }

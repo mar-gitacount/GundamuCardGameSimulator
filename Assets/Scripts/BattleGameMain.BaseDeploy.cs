@@ -1235,6 +1235,101 @@ public partial class BattleGameMain
         }
     }
 
+    /// <summary>
+    /// GD04-049 等：相手の EX ベースを破壊対象にできるか。
+    /// トークンの Lv／コストは 0 として、既存のステータス条件を適用する。
+    /// </summary>
+    private bool CanOfferEnemyExBaseAsUnitOrBaseDestroyTarget(PlayerType ownerType, EffectData effect)
+    {
+        if (effect == null
+            || effect.type != EffectType.Destroy
+            || !effect.AllowsEnemyUnitOrBaseAsBattleTarget()
+            || gundamRule == null)
+        {
+            return false;
+        }
+
+        PlayerType enemy = ownerType == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player;
+        if (!HasOwnerExBasePoints(enemy))
+        {
+            return false;
+        }
+
+        if (!effect.HasTargetUnitStatFilter())
+        {
+            return true;
+        }
+
+        Gundam2024RuleScript.PlayerState enemyState = enemy == PlayerType.Player
+            ? gundamRule.Player
+            : gundamRule.Enemy;
+        EffectTargetUnitFilterStat statFilter = effect.GetTargetUnitFilterStat();
+        int exStat = 0;
+        if (statFilter == EffectTargetUnitFilterStat.HP)
+        {
+            exStat = enemyState != null ? enemyState.exBase : 0;
+        }
+
+        return EffectCompareHelper.Compare(
+            exStat,
+            effect.targetUnitStatCompareValue,
+            effect.targetUnitStatCompareOp);
+    }
+
+    /// <summary>選んだ相手 EX ベースを破壊する。配備ベースが残っている場合は EX だけ消す。</summary>
+    private void DestroyChosenEnemyExBase(PlayerType ownerType)
+    {
+        PlayerType enemy = ownerType == PlayerType.Player ? PlayerType.Enemy : PlayerType.Player;
+        if (!HasOwnerExBasePoints(enemy) || gundamRule == null)
+        {
+            return;
+        }
+
+        Gundam2024RuleScript.PlayerSide enemySide = ToRuleSide(enemy);
+        Gundam2024RuleScript.PlayerState enemyState = enemy == PlayerType.Player
+            ? gundamRule.Player
+            : gundamRule.Enemy;
+        int shieldBefore = enemyState != null ? enemyState.shield : 0;
+        int exBefore = enemyState != null ? enemyState.exBase : 0;
+        CardController deployed = GetDeployedBaseForRuleSide(enemySide);
+        bool hasDeployed = deployed != null && deployed.Data != null && deployed.CurrentHp > 0;
+        if (!hasDeployed)
+        {
+            BeginOnlineEffectSyncBatch(ownerType);
+            WithZoneSyncSuppressed(() => DestroyDeployedBaseLayerForOwner(enemy));
+            QueueOnlineDestroyDeployedBase(enemy);
+            FlushOnlineEffectSyncBatch();
+            if (enemy == PlayerType.Enemy)
+            {
+                NotifyLocalDestroyEnemyDeployedBaseSynced();
+            }
+
+            Debug.Log($"[Effect] Destroy enemy EX Base owner:{ownerType} target:{enemy}");
+            return;
+        }
+
+        gundamRule.SetExBasePoints(enemySide, 0);
+        CardGameRule enemyRule = GetCardRuleForRuleSide(enemySide);
+        if (enemyRule != null)
+        {
+            enemyRule.SetExBaseDisplay(0);
+        }
+
+        SyncBaseZoneHeaderDisplay(enemySide);
+        SyncResourceViewsFromRule(enemySide);
+        RefreshAllFieldOwnerTurnPassives();
+        if (enemySide == Gundam2024RuleScript.PlayerSide.Enemy)
+        {
+            TryNotifyOnlineDefenderAreaStateAfterEffectDamage(enemySide, shieldBefore, exBefore);
+        }
+        else
+        {
+            NotifyLocalDeployExBaseSynced(PlayerType.Player);
+        }
+
+        Debug.Log($"[Effect] Destroy enemy EX Base only owner:{ownerType} target:{enemy}");
+    }
+
     /// <summary>相手プレイヤーの配備ベース／EX ベース層を破壊する（GD06-049 等）。</summary>
     private bool TryApplyDestroyEnemyDeployedBase(EffectData effect, PlayerType ownerType)
     {

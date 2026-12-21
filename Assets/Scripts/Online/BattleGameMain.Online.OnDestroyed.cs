@@ -26,6 +26,8 @@ public partial class BattleGameMain
     private bool _resumeRemoteDestroyedAfterRemoteApply;
     /// <summary>相手配備ベース破壊の OnDestroyed を攻撃側が待つ requestId（未送信）。</summary>
     private int _pendingDeployedBaseOnDestroyedRequestId;
+    /// <summary>破壊時効果で相手側が引く枚数。完了通知で待機側が自分の山札から引く。</summary>
+    private int _pendingOnDestroyedWaiterDrawCount;
 
     private sealed class RemoteDestroyedResolution
     {
@@ -168,12 +170,13 @@ public partial class BattleGameMain
         _activeLocalOnDestroyedRemoteThinkRequestId = 0;
         int ownerDeckRemain = cardGameRule != null ? cardGameRule.GetRemainingCount() : -1;
         int returnedId = _pendingOnDestroyedReturnedToHandCardId;
+        int waiterDrawCount = ConsumePendingOnDestroyedWaiterDrawCount();
         _pendingOnDestroyedReturnedToHandCardId = -1;
         SendOnlineBattleMessage(EosOnlineBattleMessage.CreateOnDestroyedComplete(
-            OnlineOnDestroyedCompletePayload.ToJson(requestId, ownerDeckRemain, returnedId)));
+            OnlineOnDestroyedCompletePayload.ToJson(requestId, ownerDeckRemain, returnedId, waiterDrawCount)));
         Debug.Log(
             $"[OnDestroyed][Online] EffectThinkWait complete sent request:{requestId} "
-            + $"deckRemain:{ownerDeckRemain} returnedToHand:{returnedId}");
+            + $"deckRemain:{ownerDeckRemain} returnedToHand:{returnedId} waiterDraw:{waiterDrawCount}");
     }
 
     private void HandleRemoteEffectThinkWait(string payload)
@@ -374,12 +377,51 @@ public partial class BattleGameMain
         // Look で自山札から手札回収した後の残数を破壊側ミラーへ伝える
         int ownerDeckRemain = cardGameRule != null ? cardGameRule.GetRemainingCount() : -1;
         int returnedId = _pendingOnDestroyedReturnedToHandCardId;
+        int waiterDrawCount = ConsumePendingOnDestroyedWaiterDrawCount();
         _pendingOnDestroyedReturnedToHandCardId = -1;
         SendOnlineBattleMessage(EosOnlineBattleMessage.CreateOnDestroyedComplete(
-            OnlineOnDestroyedCompletePayload.ToJson(requestId, ownerDeckRemain, returnedId)));
+            OnlineOnDestroyedCompletePayload.ToJson(requestId, ownerDeckRemain, returnedId, waiterDrawCount)));
         Debug.Log(
             $"[OnDestroyed][Online] complete sent request:{requestId} deckRemain:{ownerDeckRemain} "
-            + $"returnedToHand:{returnedId}");
+            + $"returnedToHand:{returnedId} waiterDraw:{waiterDrawCount}");
+    }
+
+    /// <summary>破壊時効果の解決中に、待機側プレイヤーが引く枚数を記録する。</summary>
+    private void NoteOnDestroyedWaiterDrawIfNeeded(PlayerType drawOwner, int drawn)
+    {
+        if (!IsOnlineBattle()
+            || drawOwner != PlayerType.Enemy
+            || drawn <= 0
+            || (_activeResolvingOnDestroyedRequestId <= 0
+                && _activeLocalOnDestroyedRemoteThinkRequestId <= 0))
+        {
+            return;
+        }
+
+        _pendingOnDestroyedWaiterDrawCount += drawn;
+    }
+
+    private int ConsumePendingOnDestroyedWaiterDrawCount()
+    {
+        int count = _pendingOnDestroyedWaiterDrawCount;
+        _pendingOnDestroyedWaiterDrawCount = 0;
+        return count;
+    }
+
+    /// <summary>相手の破壊時効果で自分が引く分を、自分の山札から引く。</summary>
+    private void ApplyOnlineOnDestroyedWaiterDraws(int drawCount)
+    {
+        if (drawCount <= 0 || cardGameRule == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < drawCount; i++)
+        {
+            CardAddtoHand(cardGameRule, PlayerType.Player);
+        }
+
+        Debug.Log($"[OnDestroyed][Online] waiter draw x{drawCount}");
     }
 
     private void HandleRemoteOnDestroyedComplete(string payload)
@@ -409,6 +451,9 @@ public partial class BattleGameMain
         {
             ApplyRemoteDestroyedUnitReturnedToHand(complete.returnedToHandCardId);
         }
+
+        // 所有者側が解決した「プレイヤーすべてドロー」のうち、待機側の自分のドローをここで行う。
+        ApplyOnlineOnDestroyedWaiterDraws(complete.waiterDrawCount);
 
         Debug.Log(
             $"[OnDestroyed][Online] wait complete request:{complete.requestId} "

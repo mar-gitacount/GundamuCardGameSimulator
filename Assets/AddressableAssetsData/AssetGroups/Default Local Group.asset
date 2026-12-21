@@ -3142,6 +3142,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a007046d000000000000000000000001
+    m_Address: Data/Images/G007-046_Gundam Exia
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a007048d000000000000000000000001
     m_Address: Data/Images/G007-048_0 Gundam (Type A.C.D.)
     m_ReadOnly: 0
@@ -5351,6 +5356,26 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e7c096a14b2d4f8e9a1c3d5b7e9f0246
     m_Address: Data/Images/GD07-096_Kio Asuno
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d0396d07000000000000000000000039
+    m_Address: Data/Images/GD07-039_00 Gundam
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d0986d07000000000000000000000098
+    m_Address: "Data/Images/GD07-098_Setsuna F. Seiei"
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d1076d07000000000000000000000107
+    m_Address: Data/Images/GD07-107_Reaper Sanders
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d0046d07000000000000000000000004
+    m_Address: Data/Images/GD07-004_Gundam Ground Type
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

@@ -802,8 +802,112 @@ public partial class BattleGameMain
         }
 
         PlayerType owner = ResolveIncomingRedirectHostOwner(sourceCard, ownerHint);
+        if (effect != null && effect.redirectBattleDamageToSourceHost)
+        {
+            return BindTurnBattleDamageRedirectToSourceHost(sourceCard, picked, owner);
+        }
+
         ForceBindIncomingBattleDamageRedirect(sourceCard, picked, owner);
         return true;
+    }
+
+    private struct TurnBattleDamageRedirect
+    {
+        public int ProtectedInstanceId;
+        public int RecipientInstanceId;
+        public PlayerType Owner;
+    }
+
+    private readonly List<TurnBattleDamageRedirect> _turnBattleDamageRedirects =
+        new List<TurnBattleDamageRedirect>();
+
+    /// <summary>
+    /// GD04-095：選んだ味方のバトルダメージを、このターン中だけ効果源ユニットが受ける。
+    /// 戦闘終了では消さない。
+    /// </summary>
+    private bool BindTurnBattleDamageRedirectToSourceHost(
+        CardController source,
+        CardController protectedUnit,
+        PlayerType owner)
+    {
+        CardController recipient = ResolveEffectSourceBattleHost(source);
+        if (recipient == null || recipient.Data == null || !recipient.Data.IsUnitLike()
+            || protectedUnit == null || protectedUnit.Data == null || !protectedUnit.Data.IsUnitLike())
+        {
+            return false;
+        }
+
+        AssignBattleInstanceIdIfNeeded(recipient);
+        AssignBattleInstanceIdIfNeeded(protectedUnit);
+        if (recipient.BattleInstanceId <= 0 || protectedUnit.BattleInstanceId <= 0)
+        {
+            return false;
+        }
+
+        for (int i = _turnBattleDamageRedirects.Count - 1; i >= 0; i--)
+        {
+            if (_turnBattleDamageRedirects[i].ProtectedInstanceId == protectedUnit.BattleInstanceId)
+            {
+                _turnBattleDamageRedirects.RemoveAt(i);
+            }
+        }
+
+        _turnBattleDamageRedirects.Add(new TurnBattleDamageRedirect
+        {
+            ProtectedInstanceId = protectedUnit.BattleInstanceId,
+            RecipientInstanceId = recipient.BattleInstanceId,
+            Owner = owner
+        });
+        Debug.Log(
+            $"[RedirectBattleDmg][Turn] {protectedUnit.Data.cardName}(inst:{protectedUnit.BattleInstanceId}) "
+            + $"→ {recipient.Data.cardName}(inst:{recipient.BattleInstanceId}) owner:{owner}");
+        if (!_applyingRemoteBattleAction)
+        {
+            SendOnlineTurnBattleDamageRedirectToSourceHost(recipient, protectedUnit, owner);
+        }
+
+        return true;
+    }
+
+    private CardController TryResolveTurnBattleDamageRedirectRecipient(CardController intended)
+    {
+        if (intended == null || intended.BattleInstanceId <= 0 || _turnBattleDamageRedirects.Count == 0)
+        {
+            return null;
+        }
+
+        for (int i = _turnBattleDamageRedirects.Count - 1; i >= 0; i--)
+        {
+            TurnBattleDamageRedirect record = _turnBattleDamageRedirects[i];
+            if (record.ProtectedInstanceId != intended.BattleInstanceId
+                || record.RecipientInstanceId == intended.BattleInstanceId)
+            {
+                continue;
+            }
+
+            CardController recipient = FindBattleZoneUnitByInstanceId(record.RecipientInstanceId, record.Owner);
+            if (recipient != null
+                && recipient != intended
+                && recipient.Data != null
+                && recipient.Data.IsUnitLike()
+                && recipient.CurrentHp > 0)
+            {
+                return recipient;
+            }
+        }
+
+        return null;
+    }
+
+    private void ClearTurnBattleDamageRedirects()
+    {
+        if (_turnBattleDamageRedirects.Count == 0)
+        {
+            return;
+        }
+
+        _turnBattleDamageRedirects.Clear();
+        Debug.Log("[RedirectBattleDmg][Turn] ターン終了で受け替えを解除");
     }
 
     /// <summary>
@@ -907,6 +1011,16 @@ public partial class BattleGameMain
         if (damageTarget == null || damage <= 0)
         {
             return false;
+        }
+
+        CardController turnRecipient = TryResolveTurnBattleDamageRedirectRecipient(damageTarget);
+        if (turnRecipient != null)
+        {
+            Debug.Log(
+                $"[RedirectBattleDmg][Turn] バトルダメージ {damage} を {damageTarget.Data?.cardName} から "
+                + $"{turnRecipient.Data?.cardName} へ移す from:{damageSource?.Data?.cardName}");
+            ApplyResolvedBattleDamageToRecipient(turnRecipient, damageTarget, damageSource, damage);
+            return true;
         }
 
         if (!IsIncomingBattleDamageRedirectHostUnit(damageTarget))
@@ -1834,6 +1948,11 @@ public partial class BattleGameMain
         PlayerType ownerType,
         EffectData effect = null)
     {
+        if (effect != null && effect.redirectBattleDamageToSourceHost)
+        {
+            return CollectTurnBattleDamageRedirectSourceCandidates(sourceCard, ownerType, effect);
+        }
+
         AbsorbDeployedFieldUnitsIntoBattleZoneList(ownerType);
         List<CardController> result = new List<CardController>();
         HashSet<CardController> seen = new HashSet<CardController>();
@@ -1887,6 +2006,77 @@ public partial class BattleGameMain
         }
 
         return result;
+    }
+
+    /// <summary>GD04-095：バトルダメージをこのユニットへ移す〔ミネルバ隊〕の味方。搭乗先も含む。</summary>
+    private List<CardController> CollectTurnBattleDamageRedirectSourceCandidates(
+        CardController sourceCard,
+        PlayerType ownerType,
+        EffectData effect)
+    {
+        AbsorbDeployedFieldUnitsIntoBattleZoneList(ownerType);
+        List<CardController> result = new List<CardController>();
+        HashSet<CardController> seen = new HashSet<CardController>();
+        IReadOnlyList<CardFeatureData> requiredFeatures = effect != null
+            ? effect.GetTargetFeatures()
+            : System.Array.Empty<CardFeatureData>();
+        List<CardController> allies = ownerType == PlayerType.Player
+            ? playerBattleZoneCards
+            : enemyBattleZoneCards;
+        if (allies != null)
+        {
+            for (int i = 0; i < allies.Count; i++)
+            {
+                CardController unit = allies[i];
+                if (!IsTurnBattleDamageRedirectSourceCandidate(unit, requiredFeatures) || !seen.Add(unit))
+                {
+                    continue;
+                }
+
+                result.Add(unit);
+            }
+        }
+
+        CardGameRule rule = ownerType == PlayerType.Player ? cardGameRule : enemyCardGameRule;
+        if (rule != null && rule.PlayerDeployPanel != null)
+        {
+            CardController[] nested = rule.PlayerDeployPanel.GetComponentsInChildren<CardController>(true);
+            for (int i = 0; nested != null && i < nested.Length; i++)
+            {
+                CardController unit = nested[i];
+                if (!IsTurnBattleDamageRedirectSourceCandidate(unit, requiredFeatures) || !seen.Add(unit))
+                {
+                    continue;
+                }
+
+                result.Add(unit);
+            }
+        }
+
+        CardController host = ResolveEffectSourceBattleHost(sourceCard);
+        if (IsTurnBattleDamageRedirectSourceCandidate(host, requiredFeatures) && seen.Add(host))
+        {
+            result.Add(host);
+        }
+
+        return result;
+    }
+
+    private static bool IsTurnBattleDamageRedirectSourceCandidate(
+        CardController unit,
+        IReadOnlyList<CardFeatureData> requiredFeatures)
+    {
+        if (unit == null
+            || unit.Data == null
+            || !unit.Data.IsUnitLike()
+            || unit.CurrentHp <= 0)
+        {
+            return false;
+        }
+
+        return requiredFeatures == null
+            || requiredFeatures.Count == 0
+            || unit.HasAnyFeature(requiredFeatures);
     }
 
     /// <summary>効果の Feature を持つ、効果源以外の生存ユニット。</summary>

@@ -2064,13 +2064,126 @@ public partial class BattleGameMain
         IReadOnlyList<EffectData> effects = timed.GetResolvedEffects();
         for (int i = 0; i < effects.Count; i++)
         {
-            if (IsOnAttackNonCombatEffect(effects[i]))
+            // 相手ユニット選択の後続（自身ダメージ等）は敵選択パネルで解決する。
+            if (IsOnAttackNonCombatEffect(effects[i])
+                && !IsOnAttackFollowUpAfterOpponentUnitEffect(effects, i))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 同一 OnAttack ブロックで、相手ユニット対象より後にある Self 等の効果か。
+    /// GD04-052 のように「選んでもよい。それと自身にダメージ」を、選択後に解決するために使う。
+    /// </summary>
+    private static bool IsOnAttackFollowUpAfterOpponentUnitEffect(
+        IReadOnlyList<EffectData> effects,
+        int index)
+    {
+        if (effects == null || index <= 0 || index >= effects.Count)
+        {
+            return false;
+        }
+
+        EffectData current = effects[index];
+        if (current == null
+            || current.target.IsOpponentUnitTarget()
+            || current.type.UsesTargetCountValue())
+        {
+            return false;
+        }
+
+        for (int i = 0; i < index; i++)
+        {
+            EffectData prior = effects[i];
+            if (prior != null
+                && (prior.target.IsOpponentUnitTarget() || prior.type.UsesTargetCountValue()))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 相手ユニットを選んだ直後に、同じ OnAttack の自身ダメージ後続を解決する。
+    /// GD04-052：選んだ相手と、このユニットの両方へダメージする。
+    /// </summary>
+    private void ApplyOnAttackSelfDamageFollowUpsAfterEnemyPick(
+        CardController sourceCard,
+        CardController attacker,
+        PlayerType attackerOwner,
+        EffectData pickedEffect)
+    {
+        if (sourceCard?.Data?.timedEffects == null || attacker == null || pickedEffect == null)
+        {
+            return;
+        }
+
+        EffectActivationContext activationContext = BuildOnAttackActivationContext(attackerOwner, attacker);
+        bool appliedAny = false;
+        for (int i = 0; i < sourceCard.Data.timedEffects.Count; i++)
+        {
+            TimedEffectData timed = sourceCard.Data.timedEffects[i];
+            if (timed == null || timed.timing != EffectTiming.OnAttack || !timed.HasResolvedEffects())
+            {
+                continue;
+            }
+
+            if (!EffectActivationEvaluator.AreTimedConditionsMet(timed, activationContext))
+            {
+                continue;
+            }
+
+            IReadOnlyList<EffectData> effects = timed.GetResolvedEffects();
+            int pickedIndex = -1;
+            for (int j = 0; j < effects.Count; j++)
+            {
+                if (effects[j] == pickedEffect)
+                {
+                    pickedIndex = j;
+                    break;
+                }
+            }
+
+            if (pickedIndex < 0)
+            {
+                continue;
+            }
+
+            for (int j = pickedIndex + 1; j < effects.Count; j++)
+            {
+                EffectData followUp = effects[j];
+                if (followUp == null
+                    || followUp.type != EffectType.Damage
+                    || followUp.target != TargetType.Self
+                    || !IsOnAttackFollowUpAfterOpponentUnitEffect(effects, j))
+                {
+                    continue;
+                }
+
+                if (!ShouldApplyChainedEffect(followUp, activationContext, "OnAttackSelfDamageFollowUp"))
+                {
+                    continue;
+                }
+
+                ApplyEffect(sourceCard, attackerOwner, followUp);
+                appliedAny = true;
+                Debug.Log(
+                    $"[OnAttack] 相手ユニット選択直後に自身ダメージを解決 "
+                    + $"({attacker.Data?.cardName} HP:{attacker.CurrentHp})");
+            }
+        }
+
+        if (appliedAny)
+        {
+            _onAttackSelfDamageFollowUpAppliedAttacker = attacker;
+            attacker.RefreshBattleStatOverlayAfterEffectDamage();
+        }
     }
 
     private readonly struct OnAttackEffectSource
@@ -2529,6 +2642,13 @@ public partial class BattleGameMain
             return;
         }
 
+        // 相手ユニット選択の後続は、選択が成立してから敵選択パネルで解決する。
+        if (IsOnAttackFollowUpAfterOpponentUnitEffect(effects, index))
+        {
+            TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
+            return;
+        }
+
         if (effect.type == EffectType.ReturnMountedPilotToHand)
         {
             // GD04-099：相手のセットパイロットを選んで戻す。自分自身は戻さない。
@@ -2641,7 +2761,8 @@ public partial class BattleGameMain
         }
 
         if (!IsOnAttackNonCombatEffect(effect)
-            && !ShouldAllowMasterGundamPairEnemyUnitOnAttackEffect(effect))
+            && !ShouldAllowMasterGundamPairEnemyUnitOnAttackEffect(effect)
+            && !(effect.AllowsEnemyUnitOrBaseAsBattleTarget() && effect.type == EffectType.Destroy))
         {
             TryExecuteOnAttackPreCombatEffectChain(sourceCard, ownerType, effects, index + 1, onDone);
             return;
@@ -3008,6 +3129,12 @@ public partial class BattleGameMain
                 {
                     EffectData effect = effects[ei];
                     if (effect == null || !IsOnAttackNonCombatEffect(effect))
+                    {
+                        continue;
+                    }
+
+                    // 相手ユニット選択の後続は敵選択パネル専任。ここで先に自身ダメージしない。
+                    if (IsOnAttackFollowUpAfterOpponentUnitEffect(effects, ei))
                     {
                         continue;
                     }

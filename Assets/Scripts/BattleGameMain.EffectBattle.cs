@@ -1072,7 +1072,10 @@ public partial class BattleGameMain
             defender,
             attackerStrike,
             defenderHpBefore,
-            defender.CurrentHp);
+            defender.CurrentHp,
+            defenderStrike,
+            attackerHpBefore,
+            attacker.CurrentHp);
 
         NotifyAllyDealtBattleDamageToEnemyUnitWatchThen(
             attacker,

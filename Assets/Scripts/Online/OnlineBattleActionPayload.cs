@@ -15,6 +15,8 @@ public class OnlineBattleActionPayload
     public int defenderInstanceId;
     public int blockerInstanceId;
     public int attackerHp;
+    /// <summary>ShieldAttack に攻撃ユニットの効果解決後 HP を載せたとき true。欠落時は 0 扱いにしない。</summary>
+    public bool includeAttackerHp;
     public int defenderHp;
     /// <summary>戦闘ダメージ受け替え先（GD06-018 等）を同梱したとき true。</summary>
     public bool includeRedirectSnapshot;
@@ -75,6 +77,8 @@ public class OnlineBattleActionPayload
     public int hostInstanceId;
     public int targetInstanceId;
     public bool includeIncomingRedirectBind;
+    /// <summary>GD04-095：選んだユニットのバトルダメージをホストが受ける。欠落時は従来の受け替え。</summary>
+    public bool redirectBattleDamageToSourceHost;
     /// <summary>OnActionCommandUsed 用。使用時点のコスト／レベル（UI 表示用）。</summary>
     public int cardCost;
     public int cardLevel;
@@ -328,7 +332,9 @@ public class OnlineBattleActionPayload
         bool shieldBreakSimultaneousReveal = false,
         int defenderDeployedBaseHpAfter = -1,
         bool includeDefenderAreaSnapshot = false,
-        int baseOnDestroyedRequestId = 0)
+        int baseOnDestroyedRequestId = 0,
+        int attackerHp = 0,
+        bool includeAttackerHp = false)
     {
         bool areaSync = includeDefenderAreaSnapshot
             || attackerInstanceId <= 0
@@ -346,7 +352,9 @@ public class OnlineBattleActionPayload
             shieldBreakSimultaneousReveal = shieldBreakSimultaneousReveal,
             defenderDeployedBaseHpAfter = defenderDeployedBaseHpAfter,
             includeDefenderAreaSnapshot = areaSync,
-            baseOnDestroyedRequestId = baseOnDestroyedRequestId
+            baseOnDestroyedRequestId = baseOnDestroyedRequestId,
+            attackerHp = attackerHp,
+            includeAttackerHp = includeAttackerHp
         });
     }
 
@@ -521,7 +529,8 @@ public class OnlineBattleActionPayload
         int hostInstanceId = 0,
         int targetInstanceId = 0,
         int redirectIsBase = 0,
-        bool includeIncomingRedirectBind = false)
+        bool includeIncomingRedirectBind = false,
+        bool redirectBattleDamageToSourceHost = false)
     {
         return JsonUtility.ToJson(new OnlineOnActionCommandUsedDto
         {
@@ -540,7 +549,8 @@ public class OnlineBattleActionPayload
             hostInstanceId = hostInstanceId,
             targetInstanceId = targetInstanceId,
             redirectIsBase = redirectIsBase,
-            includeIncomingRedirectBind = includeIncomingRedirectBind
+            includeIncomingRedirectBind = includeIncomingRedirectBind,
+            redirectBattleDamageToSourceHost = redirectBattleDamageToSourceHost
         });
     }
 
@@ -826,6 +836,7 @@ public class OnlineOnActionCommandUsedDto
     public int targetInstanceId;
     public int redirectIsBase;
     public bool includeIncomingRedirectBind;
+    public bool redirectBattleDamageToSourceHost;
 }
 
 /// <summary>CommandPlayRevealComplete 送信用 lean DTO。</summary>
@@ -955,6 +966,9 @@ public class OnlineShieldAttackDto
     public bool includeDefenderAreaSnapshot;
     /// <summary>配備ベース破壊時の OnDestroyed 待機 requestId（0=なし）。</summary>
     public int baseOnDestroyedRequestId;
+    /// <summary>OnAttack 効果解決後の攻撃ユニット HP。includeAttackerHp が true のときだけ使う。</summary>
+    public int attackerHp;
+    public bool includeAttackerHp;
 }
 
 /// <summary>ShieldBreakComplete 専用 lean payload。</summary>

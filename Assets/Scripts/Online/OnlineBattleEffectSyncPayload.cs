@@ -71,14 +71,21 @@ public class OnlineOnDestroyedCompletePayload
     public int ownerDeckRemainCount = -1;
     /// <summary>OnDestroyed で自身を手札へ戻した場合のカード ID。-1 はなし。</summary>
     public int returnedToHandCardId = -1;
+    /// <summary>破壊時効果で待機側プレイヤーが引く枚数。欠落時は 0。</summary>
+    public int waiterDrawCount;
 
-    public static string ToJson(int requestId, int ownerDeckRemainCount, int returnedToHandCardId = -1)
+    public static string ToJson(
+        int requestId,
+        int ownerDeckRemainCount,
+        int returnedToHandCardId = -1,
+        int waiterDrawCount = 0)
     {
         return JsonUtility.ToJson(new OnlineOnDestroyedCompletePayload
         {
             requestId = requestId,
             ownerDeckRemainCount = ownerDeckRemainCount,
-            returnedToHandCardId = returnedToHandCardId
+            returnedToHandCardId = returnedToHandCardId,
+            waiterDrawCount = waiterDrawCount
         });
     }
 
@@ -141,6 +148,10 @@ public class OnlineBattleEffectSyncPayload
     public const string ChangeKindDestroyPairedPilot = "DestroyPairedPilot";
     /// <summary>GD04-099 等：対象ユニットのパイロットを持ち主の手札へ戻す。ユニットは残す。</summary>
     public const string ChangeKindReturnPairedPilotToHand = "ReturnPairedPilotToHand";
+    /// <summary>GD07-098：このターン中、アタック時に相手ユニット1体へ1ダメージ。</summary>
+    public const string ChangeKindGrantAttackDeal1UntilEndOfTurn = "GrantAttackDeal1UntilEndOfTurn";
+    /// <summary>GD07-039：このターン中、アタック中はダメージを受けた相手が《ブロッカー》を発動できない。</summary>
+    public const string ChangeKindGrantDamagedEnemyBlockerLockUntilEndOfTurn = "GrantDamagedEnemyBlockerLockUntilEndOfTurn";
 
     public static string ToJson(OnlineBattleUnitEffectChange[] changes)
     {

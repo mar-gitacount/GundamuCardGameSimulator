@@ -35,7 +35,7 @@ MonoBehaviour:
   battleZones: 3
   attackFlg: 0
   timedEffects:
-  - timing: 38
+  - timing: 42
     activationConditions:
     - boardSide: -1
       checkKind: 17
@@ -58,7 +58,7 @@ MonoBehaviour:
       destroyedByOwnerRelation: 0
       cardNameContains: 
     requireChainObservationContext: 0
-    effectsName: IncomingReduction1_Self_UntilEOT
+    effectsName: ReduceResolvingOpponentDamage1_Self
     effects: []
     activationCost: 0
     oncePerTurn: 1
