@@ -14087,6 +14087,44 @@
                     "duration": 1
                 }
             ]
+        },
+        {
+            "effectSetName": "GrantRepair2_WhilePairedAsunoFamily",
+            "displayName": "【セット中】〔アスノ家〕パイロットがいる間、《リペア2》を得る",
+            "effects": []
+        },
+        {
+            "effectSetName": "GrantAttackActiveEnemy_AllyAgeSystem_EnemyLv6OrLess_UntilEOT",
+            "displayName": "〔AGEシステム〕味方1体に、Lv.6以下のACTIVE敵ユニットへの攻撃許可（ターン終了まで）",
+            "effects": [
+                {
+                    "type": 12,
+                    "value": 1,
+                    "target": 1,
+                    "selectionMode": 1,
+                    "duration": 1,
+                    "targetFeatureId": 44,
+                    "targetUnitFilterStat": 3,
+                    "targetUnitStatCompareOp": 3,
+                    "targetUnitStatCompareValue": 6
+                }
+            ]
+        },
+        {
+            "effectSetName": "BuffAllyAp2_UntilEOT_Select1To3",
+            "displayName": "味方ユニット1〜3体を選び、このターン中 AP+2",
+            "effects": [
+                {
+                    "type": 2,
+                    "value": 2,
+                    "target": 1,
+                    "selectionMode": 5,
+                    "statTarget": 0,
+                    "selectMinCount": 1,
+                    "selectMaxCount": 3,
+                    "duration": 1
+                }
+            ]
         }
     ]
 }

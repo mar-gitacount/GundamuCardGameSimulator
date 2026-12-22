@@ -471,6 +471,8 @@ public partial class BattleGameMain
     private const string GrantRepair1WhileLinkedEffectName = "GrantRepair1_WhileLinked";
     private const string GrantRepair2WhileLinkedEffectName = "GrantRepair2_WhileLinked";
     private const string GrantRepair2WhilePairedEffectName = "GrantRepair2_WhilePaired";
+    private const string GrantRepair2WhilePairedAsunoFamilyEffectName = "GrantRepair2_WhilePairedAsunoFamily";
+    private const int AsunoFamilyFeatureId = 69;
     private const string GrantRepair1WhileOtherUnitWithFeatureEffectName = "GrantRepair1_WhileOtherUnitWithFeature";
     private const string GrantRepair3WhileHp1EffectName = "GrantRepair3_WhileHp1";
     private const string GrantRepair2WhileHostHasAlphacideEffectName = "GrantRepair2_WhileHostHasAlphacide";
@@ -545,10 +547,16 @@ public partial class BattleGameMain
                 continue;
             }
 
-            if (string.Equals(
-                    timed.effectsName.Trim(),
-                    GrantRepair2WhilePairedEffectName,
-                    StringComparison.Ordinal))
+            string effectName = timed.effectsName.Trim();
+            if (string.Equals(effectName, GrantRepair2WhilePairedEffectName, StringComparison.Ordinal))
+            {
+                total += 2;
+                continue;
+            }
+
+            // GD07-022：〔アスノ家〕パイロットがセットされている間だけ《リペア2》。
+            if (string.Equals(effectName, GrantRepair2WhilePairedAsunoFamilyEffectName, StringComparison.Ordinal)
+                && pilot.Data.HasFeatureId(AsunoFamilyFeatureId))
             {
                 total += 2;
             }
