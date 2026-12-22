@@ -4727,6 +4727,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b7022d07e4f14a6b9c8d1e2f3a4b5c03
+    m_Address: Data/Images/GD07-022_Gundam AGE-3 Fortress
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b7110d07e4f14a6b9c8d1e2f3a4b5c04
+    m_Address: Data/Images/GD07-110_Driving Fury
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c813fac3f799446994346bc50e27f985
     m_Address: Data/Images/GD02-019_Raider Gundam (MA Mode)
     m_ReadOnly: 0

@@ -2354,6 +2354,8 @@ public static class EffectActivationEvaluator
     private const string GrantRepair1WhileLinkedEffectName = "GrantRepair1_WhileLinked";
     private const string GrantRepair2WhileLinkedEffectName = "GrantRepair2_WhileLinked";
     private const string GrantRepair2WhilePairedEffectName = "GrantRepair2_WhilePaired";
+    private const string GrantRepair2WhilePairedAsunoFamilyEffectName = "GrantRepair2_WhilePairedAsunoFamily";
+    private const int AsunoFamilyFeatureId = 69;
     private const string GrantRepair1WhileOtherUnitWithFeatureEffectName = "GrantRepair1_WhileOtherUnitWithFeature";
 
     private static bool EvaluateSourceMountHostHasRepair(EffectActivationContext ctx)
@@ -2407,6 +2409,15 @@ public static class EffectActivationEvaluator
             && host.MountedPilot?.Data != null
             && host.MountedPilot.Data.IsPilot()
             && HostCardDataHasNamedRepairEffect(host.Data, GrantRepair2WhilePairedEffectName))
+        {
+            return true;
+        }
+
+        if (host.Data != null
+            && host.MountedPilot?.Data != null
+            && host.MountedPilot.Data.IsPilot()
+            && HostCardDataHasNamedRepairEffect(host.Data, GrantRepair2WhilePairedAsunoFamilyEffectName)
+            && host.MountedPilot.Data.HasFeatureId(AsunoFamilyFeatureId))
         {
             return true;
         }
